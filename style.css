@@ -430,3 +430,5 @@ details.acc>div{padding-bottom:16px}
 .gl-g,.ml.gbtn{font-weight:900;color:#4285f4;font-family:Arial,sans-serif}
 .ml.av,.ml.gbtn{border:0;background:none;cursor:pointer;padding:0}
 .ml.av .avimg{width:30px;height:30px}
+.vobar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 18px;background:#fff7e0;border-bottom:1px solid #f1dfa6;font-weight:700;font-size:14px}
+.vobar .i{font-size:18px}

@@ -2,17 +2,32 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Semua orang boleh MELIHAT (leaderboard publik, TV).
-    // MENGUBAH data (buat turnamen, catat hasil, daftar, sertifikat) wajib masuk dengan akun Google.
+    // Turnamen hanya bisa diubah oleh pembuatnya dan panitia yang ia tunjuk (daftar email "editors").
     function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isAdmin(t) { return signedIn() && (t.ownerUid == request.auth.uid || myEmail() in t.get('editors', [])); }
+    function tdoc(tid) { return get(/databases/$(database)/documents/tournaments/$(tid)).data; }
+    // Pendaftaran mandiri: orang lain yang login hanya boleh menambah 1 pemain selama pendaftaran dibuka.
+    function isJoin() {
+      return signedIn() && resource.data.status == 'setup'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players'])
+        && request.resource.data.players.size() == resource.data.players.size() + 1;
+    }
+
     match /tournaments/{tid} {
       allow read: if true;
-      allow write: if signedIn();
-      match /games/{gid} { allow read: if true; allow write: if signedIn(); }
-      match /meta/{doc}  { allow read: if true; allow write: if signedIn(); }
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if (isAdmin(resource.data) && request.resource.data.ownerUid == resource.data.ownerUid
+                        && (resource.data.ownerUid == request.auth.uid || request.resource.data.get('editors', []) == resource.data.get('editors', [])))
+                    || isJoin();
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      match /games/{gid} { allow read: if true; allow write: if isAdmin(tdoc(tid)); }
+      match /meta/{doc}  { allow read: if true; allow write: if isAdmin(tdoc(tid)); }
     }
     match /roster/{rid} {
       allow read: if true;
-      allow write: if signedIn();
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
   }
 }

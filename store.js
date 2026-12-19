@@ -62,7 +62,12 @@
     async uploadLocal() {
       const docs = this.localDocs(); let n = 0;
       await this.needUser();
-      for (const [path, d] of Object.entries(docs)) {
+      const u = this.user, own = { ownerUid: u.uid, ownerEmail: (u.email || '').toLowerCase(), ownerName: u.name || '' };
+      // dokumen induk dulu (turnamen), baru partai/sertifikat, supaya aturan kepemilikan terpenuhi
+      const paths = Object.keys(docs).sort((a, b) => a.split('/').length - b.split('/').length);
+      for (const path of paths) {
+        let d = docs[path];
+        if (/^(tournaments|roster)\/[^/]+$/.test(path)) d = Object.assign({}, d, own, path.startsWith('t') ? { editors: d.editors || [] } : {});
         const s = await this.db.doc(path).get();
         if (!s.exists) { await this.db.doc(path).set(d); n++; }
       }

@@ -189,7 +189,7 @@ function doRender() {
   const app = $('#app');
   const act = document.activeElement, keep = act && act.id, sel = keep && act.selectionStart;
   let html;
-  if (S.view === 'lb') html = renderPublic();
+  if (S.view === 'lb' || (S.view === 't' && S.t && !canEdit(S.t))) html = (S.view === 't' ? viewOnlyBar() : '') + renderPublic();
   else if (S.view === 'tv') html = renderTV();
   else if (S.view === 'join') html = renderJoin();
   else html = shell(S.view === 'new' ? renderNew() : S.view === 'players' ? renderRoster() : S.view === 'club' ? renderClub() : S.view === 't' ? renderT() : renderHome());
@@ -203,6 +203,18 @@ function afterRender() {
   if (S.view === 'new') syncNew();
 }
 
+/* ---------- hak akses ---------- */
+const DB = () => Store.mode === 'db';
+const me = () => Store.user;
+function canEdit(t) {
+  if (!DB()) return true;
+  const u = me(); if (!u || !t) return false;
+  return t.ownerUid === u.uid || (t.editors || []).includes((u.email || '').toLowerCase());
+}
+const isOwner = t => !DB() || (me() && t && t.ownerUid === me().uid);
+const mineR = r => !DB() || (me() && r.ownerUid === me().uid);
+function ownerFields() { const u = me(); return u ? { ownerUid: u.uid, ownerEmail: (u.email || '').toLowerCase(), ownerName: u.name || '' } : {}; }
+const loginCard = msg => `<div class="card pad" style="text-align:center"><h3>${esc(msg)}</h3><p class="mute sm" style="margin:8px 0 14px">Leaderboard publik tetap bisa dilihat tanpa masuk.</p><button class="btn g" data-act="login">Masuk dengan Google</button></div>`;
 function avatar(u) {
   const ini = esc((u.name || u.email || '?').trim().charAt(0).toUpperCase());
   return u.photo ? `<img class="avimg" src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="avimg">${ini}</span>`;
@@ -241,7 +253,10 @@ const top = (icon, title, sub, acts, back) => `<div class="top"><div class="ti">
 /* ---------- dashboard ---------- */
 function renderHome() {
   if (S.tournaments === null) return top('grid', 'Turnamen saya') + '<div class="loading"><div class="spin"></div>Memuat turnamen…</div>';
-  const list = S.tournaments.slice().sort((a, b) => (b.created || 0) - (a.created || 0));
+  const all = S.tournaments.slice().sort((a, b) => (b.created || 0) - (a.created || 0));
+  const list = all.filter(canEdit), others = all.filter(t => !canEdit(t));
+  const otherBlock = others.length ? `<div class="sec">${I('eye')} Turnamen lain di klub <span class="n grey">${others.length}</span></div><div class="card hist">${others.map(t => `<div class="hrow"><div class="tr">${I('trophy')}</div><div class="t"><b>${esc(t.name)}</b><span class="chip">${FMT[t.format]}</span><span class="mute sm">${t.players.length} pemain${t.ownerName ? ' · oleh ' + esc(t.ownerName) : ''}</span></div><a class="btn sm" href="#lb-${esc(t.id)}">${I('chart')} Lihat</a></div>`).join('')}</div>` : '';
+  if (DB() && !me()) return top('grid', 'Turnamen saya') + `<div class="page narrow">${loginCard('Masuk dengan Google untuk mengelola turnamen kamu')}${otherBlock}</div>`;
   const active = list.filter(t => t.status !== 'done'), hist = list.filter(t => t.status === 'done');
   const nPlayers = (S.roster || []).length;
   return top('grid', 'Turnamen saya') + `<div class="page narrow">
@@ -254,6 +269,7 @@ function renderHome() {
     ${hist.length ? `<div class="card hist">${hist.map(t => `<div class="hrow"><div class="tr">${I('trophy')}</div><div class="t"><b>${esc(t.name)}</b><span class="chip">${FMT[t.format]}</span><span class="mute sm">${t.players.length} pemain${t.date ? ' · ' + esc(fmtDate(t.date)) : ''}</span></div>
       <a class="btn a sm" href="#t-${esc(t.id)}" data-tab="cert">${I('award')} Sertifikat</a><a class="btn sm" href="#lb-${esc(t.id)}">${I('chart')} Hasil</a>
       <button class="ibtn" data-act="dup" data-id="${esc(t.id)}" aria-label="Jalankan lagi" title="Jalankan lagi">${I('repeat')}</button><button class="ibtn" data-act="tdel" data-id="${esc(t.id)}" aria-label="Hapus" title="Hapus">${I('trash')}</button></div>`).join('')}</div>` : '<div class="empty">Turnamen yang selesai muncul di sini.</div>'}
+    ${otherBlock}
   </div>`;
 }
 function tCard(t, inside) {
@@ -275,6 +291,7 @@ function tCard(t, inside) {
 
 /* ---------- buat turnamen ---------- */
 function renderNew() {
+  if (DB() && !me()) return top('plus', 'Turnamen baru', '', '', '#') + `<div class="page narrow">${loginCard('Masuk dengan Google untuk membuat turnamen')}</div>`;
   return top('plus', 'Turnamen baru', '', '', '#') + `<div class="page narrow"><form id="createForm" class="card pad fg">
     <div><label class="f" for="cf-name">Nama turnamen</label><input class="in" id="cf-name" required maxlength="80" placeholder="Contoh: Klub Catur FIF 2027-Jan" data-focus></div>
     <div><label class="f">Format</label><div class="opts">
@@ -584,12 +601,13 @@ function renderSettings() {
     <div class="row"><div class="grow"><label class="f" for="sf-clock">Waktu (menit)</label><input class="in" id="sf-clock" type="number" min="1" max="180" value="${esc(t.clock || 10)}"></div><div class="grow"><label class="f" for="sf-inc">Tambahan (detik)</label><input class="in" id="sf-inc" type="number" min="0" max="60" value="${esc(t.inc || 0)}"></div></div>
     ${t.format === 'swiss' ? `<div class="row"><div class="grow"><label class="f" for="sf-rounds">Jumlah ronde</label><input class="in" id="sf-rounds" type="number" min="1" max="20" value="${t.rounds}"></div><div class="grow"><label class="f" for="sf-bye">Poin bye</label><select class="in" id="sf-bye"><option value="1" ${t.byePts !== 0.5 ? 'selected' : ''}>1 poin</option><option value="0.5" ${t.byePts === 0.5 ? 'selected' : ''}>½ poin</option></select></div></div>` : ''}
     ${t.format === 'rr' && t.rrMode === 'async' ? `<div><label class="f" for="sf-deadline">Batas waktu</label><input class="in" id="sf-deadline" type="date" value="${esc(t.deadline || '')}"></div>` : ''}
+    ${DB() ? `<div><label class="f" for="sf-editors">Panitia tambahan (email Gmail, pisahkan dengan koma)</label><input class="in" id="sf-editors" placeholder="kosongkan bila hanya kamu" value="${esc((t.editors || []).join(', '))}" ${isOwner(t) ? '' : 'disabled'}><p class="mute xs" style="margin-top:4px">Pembuat: ${esc(t.ownerEmail || '-')}. Panitia boleh mencatat hasil dan mengatur turnamen, tetapi tidak bisa menghapusnya.</p></div>` : ''}
     <button class="btn g" type="submit">${I('check')} Simpan</button></form>
   <section class="card pad fg"><h3>Status turnamen</h3>
     ${t.status === 'running' ? `<button class="btn a" data-act="finish">${I('flag')} Selesaikan sekarang</button><button class="btn danger" data-act="reset">${I('undo')} Kembali ke ronde 1 (hapus semua hasil)</button>` : ''}
     ${t.status === 'done' ? `<button class="btn" data-act="reopen">${I('play')} Buka kembali</button>` : ''}
     <button class="btn" data-act="dup" data-id="${esc(t.id)}">${I('copy')} Duplikat dengan pemain yang sama</button>
-    <button class="btn danger" data-act="tdel" data-id="${esc(t.id)}">${I('trash')} Hapus turnamen</button>
+    ${isOwner(t) ? `<button class="btn danger" data-act="tdel" data-id="${esc(t.id)}">${I('trash')} Hapus turnamen</button>` : ''}
     <p class="mute sm">${Store.mode === 'db' ? 'Data tersimpan bersama: semua orang yang membuka link melihat data yang sama.' : 'Mode lokal: data hanya tersimpan di browser ini.'}</p></section></div></div>`;
 }
 
@@ -679,7 +697,8 @@ async function certImages(type) {
 
 /* ---------- Pemain saya ---------- */
 function renderRoster() {
-  const list = (S.roster || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+  if (DB() && !me()) return top('users', 'Pemain saya') + `<div class="page narrow">${loginCard('Masuk untuk melihat daftar pemain kamu')}</div>`;
+  const list = (S.roster || []).filter(mineR).slice().sort((a, b) => a.name.localeCompare(b.name));
   const q = S.search.toLowerCase(), shown = q ? list.filter(r => r.name.toLowerCase().includes(q)) : list;
   const count = {}; (S.tournaments || []).forEach(t => t.players.forEach(p => { const k = p.name.toLowerCase(); count[k] = (count[k] || 0) + 1; }));
   return top('users', 'Pemain saya', `${list.length} pemain tersimpan`, `<label class="btn">${I('upload')} Impor CSV<input type="file" accept=".csv,text/csv,text/plain" data-file="csv" hidden></label><button class="btn" data-act="csvout">${I('dl')} Ekspor CSV</button>`) + `<div class="page"><div class="g2">
@@ -732,6 +751,9 @@ function renderClub() {
 }
 
 /* ---------- publik: leaderboard ---------- */
+function viewOnlyBar() {
+  return `<div class="vobar">${I('eye')} Kamu melihat sebagai penonton. Hanya pembuat turnamen${S.t && S.t.ownerName ? ' (' + esc(S.t.ownerName) + ')' : ''} dan panitia yang ditunjuk yang bisa mengubah.${me() ? '' : ' <button class="btn sm" data-act="login">Masuk</button>'} <a class="btn sm" href="#">Kembali</a></div>`;
+}
 function renderPublic() {
   const t = S.t;
   const head = `<div class="pubtop"><a class="logo" href="${esc(BASE())}#lb-${esc(S.id || '')}"><b>♚</b>Catur FIF</a>${t ? `<div style="flex:1;min-width:200px"><h1 style="font-size:20px">${esc(t.name)} ${t.status === 'done' ? '<span class="badge live" style="animation:none">HASIL AKHIR</span>' : t.status === 'running' ? '<span class="badge live">LIVE</span>' : '<span class="badge draft">PENDAFTARAN</span>'}</h1><div class="mute sm" style="font-weight:700">${[t.date ? fmtDate(t.date) : '', t.place, FMT[t.format], curRoundLabel(t)].filter(Boolean).map(esc).join(' · ')}</div></div>
@@ -832,7 +854,7 @@ function parseLine(line) {
 }
 async function rosterUpsert(players) {
   const have = {}; (S.roster || []).forEach(r => have[r.name.toLowerCase()] = r);
-  for (const p of players) if (!have[p.name.toLowerCase()]) { const r = { id: uid(), name: p.name, rating: p.rating || '', group: p.group || 'Umum' }; have[p.name.toLowerCase()] = r; await Store.set('roster/' + r.id, r).catch(() => {}); }
+  for (const p of players) if (!have[p.name.toLowerCase()]) { const r = Object.assign({ id: uid(), name: p.name, rating: p.rating || '', group: p.group || 'Umum' }, ownerFields()); have[p.name.toLowerCase()] = r; await Store.set('roster/' + r.id, r).catch(() => {}); }
 }
 async function addPlayers(list) {
   const t = S.t, names = new Set(t.players.map(p => p.name.toLowerCase()));
@@ -918,6 +940,7 @@ function standingsText() {
 async function duplicate(id) {
   const src = findT(id); if (!src) return;
   const t = Object.assign({}, src, { id: uid(), name: src.name + ' (salinan)', status: 'setup', created: Date.now(), seeds: null, startedAt: null, players: src.players.map(p => Object.assign({}, p, { id: uid(), withdrawn: false })) });
+  await save(Store.needUser()); Object.assign(t, ownerFields());
   await save(Store.set('tournaments/' + t.id, t)); location.hash = 't-' + t.id; S.tab = 'players';
 }
 
@@ -1047,6 +1070,7 @@ document.addEventListener('submit', async e => {
         rounds: Math.max(1, Math.min(20, parseInt($('#cf-rounds').value) || 5)), byePts: 1, clock: parseInt($('#cf-clock').value) || 10, inc: parseInt($('#cf-inc').value) || 0,
         rrMode: fmt === 'rr' ? rm : null, double: fmt === 'rr' && $('#cf-double').checked, deadline: fmt === 'rr' && rm === 'async' ? ($('#cf-deadline').value || '') : '', tvTheme: 'casual' };
       if (!nt.name) return;
+      await save(Store.needUser()); Object.assign(nt, ownerFields(), { editors: [] });
       await save(Store.set('tournaments/' + nt.id, nt)); S.pendingTab = 'players'; location.hash = 't-' + nt.id;
     } else if (id === 'addForm') {
       const p = parseLine([$('#pf-name').value, $('#pf-rating').value, $('#pf-group').value].join(','));
@@ -1057,9 +1081,11 @@ document.addEventListener('submit', async e => {
       const p = { name: $('#sf-name').value.trim() || t.name, date: $('#sf-date').value, place: $('#sf-place').value.trim(), clock: parseInt($('#sf-clock').value) || 10, inc: parseInt($('#sf-inc').value) || 0 };
       if (t.format === 'swiss') { p.rounds = Math.max(1, Math.min(20, parseInt($('#sf-rounds').value) || t.rounds)); p.byePts = Number($('#sf-bye').value); }
       if ($('#sf-deadline')) p.deadline = $('#sf-deadline').value;
+      if ($('#sf-editors') && isOwner(t)) p.editors = [...new Set($('#sf-editors').value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))];
       await save(Store.update(tPath(), p)); toast('Pengaturan disimpan.');
     } else if (id === 'rosterForm') {
-      const r = { id: uid(), name: $('#ro-name').value.trim(), group: $('#ro-group').value, rating: parseInt($('#ro-rating').value) || '' };
+      await save(Store.needUser());
+      const r = Object.assign({ id: uid(), name: $('#ro-name').value.trim(), group: $('#ro-group').value, rating: parseInt($('#ro-rating').value) || '' }, ownerFields());
       if (!r.name) return; if ((S.roster || []).some(x => x.name.toLowerCase() === r.name.toLowerCase())) return toast('Nama ini sudah tersimpan.');
       await save(Store.set('roster/' + r.id, r)); $('#ro-name').value = ''; $('#ro-rating').value = ''; $('#ro-name').focus();
     } else if (id === 'joinForm') {
