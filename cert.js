@@ -19,9 +19,10 @@
     logo: null, bg: null, textColor: '#1b1b1b', nameY: 0
   });
 
-  C.TEMPLATES = { royal: 'Royal biru-emas (potret)', klasik: 'Klasik emas', modern: 'Modern hijau', esports: 'Esports gelap', kustom: 'Desain sendiri (unggah latar)' };
-  C.portrait = t => t === 'royal';
-  C.ACCENTS = { royal: '#1c2f5a', klasik: '#1f7a4a', modern: '#1f7a4a', esports: '#3ef08a', kustom: '#1f7a4a' };
+  C.TEMPLATES = { royal: 'Royal biru-emas (potret)', royal_marun: 'Royal marun (potret)', royal_hijau: 'Royal hijau (potret)', klasik: 'Klasik emas', klasik_biru: 'Klasik biru', modern: 'Modern hijau', modern_ungu: 'Modern ungu', esports: 'Esports gelap', kustom: 'Desain sendiri (unggah latar)' };
+  C.base = t => String(t || 'royal').split('_')[0];
+  C.portrait = t => C.base(t) === 'royal';
+  C.ACCENTS = { royal: '#1c2f5a', royal_marun: '#6b1d2f', royal_hijau: '#16503a', klasik: '#1f7a4a', klasik_biru: '#1c3f7a', modern: '#1f7a4a', modern_ungu: '#5a2d8c', esports: '#3ef08a', kustom: '#1f7a4a' };
   const MEDAL = ['#d4a72c', '#a7b1ba', '#c07a3e'];
 
   const imgCache = {};
@@ -74,7 +75,7 @@
     ctx.restore();
   }
   function signatures(ctx, cfg, y, color, font, x0, x1) {
-    const ss = (cfg.signers || []).filter(s => s && (s.name || s.role));
+    const ss = (cfg.signers || []).slice(0, cfg.signerCount || 2).filter(s => s && (s.name || s.role));
     if (!ss.length) return;
     const span = x1 - x0, step = span / ss.length;
     ss.forEach((s, i) => {
@@ -91,9 +92,9 @@
     cfg = Object.assign(C.defaults(), cfg || {});
     await C.fonts();
     const ctx = canvas.getContext('2d');
-    if (cfg.template === 'royal') { canvas.width = H; canvas.height = W; } else { canvas.width = W; canvas.height = H; }
+    if (C.portrait(cfg.template)) { canvas.width = H; canvas.height = W; } else { canvas.width = W; canvas.height = H; }
     const [logo, bg] = await Promise.all([loadImg(cfg.logo), loadImg(cfg.bg)]);
-    const t = cfg.template, acc = cfg.accent || '#1f7a4a';
+    const t = C.base(cfg.template), acc = cfg.accent || '#1f7a4a';
     const title = d.winner ? cfg.winTitle : cfg.partTitle;
     const body = C.fill(d.winner ? cfg.winBody : cfg.partBody, d);
     ctx.textBaseline = 'alphabetic';

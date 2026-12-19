@@ -1,4 +1,4 @@
-/* Catur FIF: aplikasi turnamen catur (tampilan & interaksi) */
+/* ChessTurnament: aplikasi turnamen catur (tampilan & interaksi) */
 {
 const E = window.Engine, C = window.Cert;
 const $ = s => document.querySelector(s);
@@ -159,7 +159,7 @@ function parseHash() {
   const h = location.hash.slice(1);
   const m = /^(t|lb|tv|join)-(.+)$/.exec(h);
   if (m) return { view: m[1], id: m[2] };
-  if (['new', 'players', 'club'].includes(h)) return { view: h, id: null };
+  if (['new', 'players', 'club', 'publik'].includes(h)) return { view: h, id: null };
   return { view: 'home', id: null };
 }
 function route() {
@@ -198,10 +198,10 @@ function doRender() {
   if (S.view === 'lb' || (S.view === 't' && S.t && !canEdit(S.t))) html = (S.view === 't' ? viewOnlyBar() : '') + renderPublic();
   else if (S.view === 'tv') html = renderTV();
   else if (S.view === 'join') html = renderJoin();
-  else html = shell(S.view === 'new' ? renderNew() : S.view === 'players' ? renderRoster() : S.view === 'club' ? renderClub() : S.view === 't' ? renderT() : renderHome());
+  else html = shell(S.view === 'new' ? renderNew() : S.view === 'players' ? renderRoster() : S.view === 'club' ? renderClub() : S.view === 'publik' ? renderPublik() : S.view === 't' ? renderT() : renderHome());
   app.innerHTML = html;
   if (keep) { const el = document.getElementById(keep); if (el) { el.focus(); try { if (sel != null && el.setSelectionRange) el.setSelectionRange(sel, sel); } catch (e) {} } }
-  document.title = S.t && S.view !== 'home' ? S.t.name + ' · Catur FIF' : 'Catur FIF · Turnamen';
+  document.title = S.t && S.view !== 'home' ? S.t.name + ' · ChessTurnament' : 'ChessTurnament';
   afterRender();
 }
 function afterRender() {
@@ -232,12 +232,12 @@ function acctBox() {
   return `<div class="acct in">${avatar(u)}<div class="grow"><b>${esc(u.name || '')}</b><span class="mute xs">${esc(u.email || '')}</span></div><button class="ibtn" data-act="logout" aria-label="Keluar" title="Keluar">⎋</button></div>${mig}`;
 }
 function shell(content) {
-  const nav = [['home', 'grid', 'Turnamen saya'], ['players', 'users', 'Pemain saya'], ['club', 'trophy', 'Leaderboard klub']];
+  const nav = [['home', 'grid', 'Turnamen saya'], ['publik', 'eye', 'Turnamen publik'], ['players', 'users', 'Pemain saya'], ['club', 'trophy', 'Leaderboard klub']];
   const on = k => (S.view === k || (k === 'home' && S.view === 't')) ? 'on' : '';
   const live = Store.mode === 'db';
   return `<div class="shell">
     <aside class="side">
-      <a class="logo" href="#"><b>♚</b>Catur FIF</a>
+      <a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a>
       <a class="btn g new" href="#new">${I('plus')} Turnamen baru</a>
       <div class="nav-l">WORKSPACE</div>
       <nav class="nav">${nav.map(([k, i, l]) => `<a class="${on(k)}" href="#${k === 'home' ? '' : k}">${I(i)} ${l}</a>`).join('')}</nav>
@@ -248,7 +248,7 @@ function shell(content) {
       </div>
     </aside>
     <div class="main">
-      <div class="mtop"><a class="logo" href="#"><b>♚</b>Catur FIF</a>
+      <div class="mtop"><a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a>
         <a class="ml" href="#new" aria-label="Turnamen baru">${I('plus')}</a>
         ${nav.map(([k, i, l]) => `<a class="ml ${on(k)}" href="#${k === 'home' ? '' : k}" aria-label="${l}">${I(i)}</a>`).join('')}
         ${live ? (Store.user ? `<button class="ml av" data-act="logout" aria-label="Keluar (${esc(Store.user.email || '')})" title="Keluar">${avatar(Store.user)}</button>` : `<button class="ml gbtn" data-act="login" aria-label="Masuk dengan Google">G</button>`) : ''}</div>
@@ -256,6 +256,19 @@ function shell(content) {
     </div></div>`;
 }
 const top = (icon, title, sub, acts, back) => `<div class="top"><div class="ti">${back ? `<a class="back" href="${back}" aria-label="Kembali">${I('back')}</a>` : `<div class="tico">${I(icon)}</div>`}<div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+
+/* ---------- daftar turnamen publik ---------- */
+function renderPublik() {
+  if (S.tournaments === null) return top('eye', 'Turnamen publik') + '<div class="loading"><div class="spin"></div>Memuat…</div>';
+  const list = S.tournaments.slice().sort((a, b) => ({ running: 0, setup: 1, done: 2 }[a.status] - { running: 0, setup: 1, done: 2 }[b.status]) || (b.created || 0) - (a.created || 0));
+  const q = (S.search || '').toLowerCase(), shown = q ? list.filter(t => (t.name + ' ' + (t.ownerName || '')).toLowerCase().includes(q)) : list;
+  const card = t => { const st = t.status === 'running' ? '<span class="badge live">LIVE</span>' : t.status === 'done' ? '<span class="badge">SELESAI</span>' : '<span class="badge draft">PENDAFTARAN</span>';
+    return `<div class="card pcard"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><h3>${esc(t.name)}</h3><div class="mute sm">${[fmtName(t), t.players.length + ' pemain', t.date ? fmtDate(t.date) : '', t.place].filter(Boolean).map(esc).join(' · ')}</div>${t.ownerName ? `<div class="mute xs" style="margin-top:2px">Panitia: ${esc(t.ownerName)}</div>` : ''}</div>${st}</div>
+      <div class="row" style="margin-top:12px;gap:8px"><a class="btn g sm" href="#lb-${esc(tkey(t))}">${I('chart')} Leaderboard</a><a class="btn sm" href="#tv-${esc(tkey(t))}" target="_blank">${I('tv')} TV</a>${canEdit(t) ? `<a class="btn sm" href="#t-${esc(t.id)}">${I('gear')} Kelola</a>` : ''}${t.status === 'setup' ? `<a class="btn sm" href="#join-${esc(tkey(t))}">${I('userplus')} Daftar</a>` : ''}</div></div>`; };
+  return top('eye', 'Turnamen publik', `${list.length} turnamen · bisa dilihat siapa saja tanpa login`) + `<div class="page narrow">
+    <input class="in" style="margin-bottom:14px" id="pub-search" placeholder="Cari turnamen atau panitia…" value="${esc(S.search)}" data-inp="search">
+    <div class="pgrid2">${shown.map(card).join('') || '<div class="empty">Belum ada turnamen.</div>'}</div></div>`;
+}
 
 /* ---------- dashboard ---------- */
 function renderHome() {
@@ -715,7 +728,7 @@ function renderCert() {
   if (!S.certPrev || !recs.find(r => r.id === S.certPrev)) S.certPrev = recs[0] && recs[0].id;
   const shown = S.certFilter === 'podium' ? recs.filter(r => r.winner) : recs;
   const nSel = recs.filter(r => !excluded.has(r.id)).length;
-  const tplColors = { royal: '#1c2f5a,#c9a03a', klasik: '#fbf7ec,#b8892b', modern: '#1f7a4a,#ffffff', esports: '#0b1611,#3ef08a', kustom: '#eef1ed,#9aa69e' };
+  const tplColors = { royal_marun: '#6b1d2f,#c9a03a', royal_hijau: '#16503a,#c9a03a', klasik_biru: '#f3f6fb,#1c3f7a', modern_ungu: '#5a2d8c,#ffffff', royal: '#1c2f5a,#c9a03a', klasik: '#fbf7ec,#b8892b', modern: '#1f7a4a,#ffffff', esports: '#0b1611,#3ef08a', kustom: '#eef1ed,#9aa69e' };
   const fld = (id, label, val, type) => `<div><label class="f" for="${id}">${label}</label>${type === 'ta' ? `<textarea class="in" id="${id}" data-cert="${id.slice(3)}" rows="3">${esc(val)}</textarea>` : `<input class="in" id="${id}" data-cert="${id.slice(3)}" value="${esc(val)}" ${type ? `type="${type}"` : ''}>`}</div>`;
   return `<div class="page"><div class="cgrid">
     <div class="card cprev"><canvas id="certCanvas" width="2000" height="1414" aria-label="Pratinjau sertifikat"></canvas>${t.status !== 'done' ? '<p class="mute sm" style="margin-top:12px">Turnamen belum selesai: peringkat di sertifikat masih sementara.</p>' : ''}</div>
@@ -728,11 +741,12 @@ function renderCert() {
           <div class="row"><div class="grow"><label class="f" for="cc-accent">Warna utama</label><input class="in" id="cc-accent" data-cert="accent" type="color" value="${esc(cfg.accent)}" style="padding:4px;height:46px"></div>
             <div class="grow"><label class="f" for="cc-winners">Jumlah juara</label><select class="in" id="cc-winners" data-cert="winners">${[0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${Number(cfg.winners) === n ? 'selected' : ''}>${n === 0 ? 'Semua peserta' : 'Top ' + n}</option>`).join('')}</select></div></div>
           <div class="row"><label class="btn sm" style="flex:1">${I('upload')} Logo<input type="file" accept="image/*" data-file="logo" hidden></label>${cfg.logo ? `<button class="btn sm" data-act="certclr" data-v="logo">Hapus logo</button>` : ''}
-            ${cfg.template === 'kustom' ? `<label class="btn sm" style="flex:1">${I('upload')} Latar desain<input type="file" accept="image/*" data-file="bg" hidden></label>` : ''}</div>
+            ${cfg.template === 'kustom' ? `<label class="btn sm" style="flex:1">${I('upload')} ${cfg.bg ? 'Ganti latar' : 'Latar desain'}<input type="file" accept="image/*" data-file="bg" hidden></label>${cfg.bg ? `<button class="btn sm" data-act="certclr" data-v="bg">${I('trash')} Hapus latar</button>` : ''}` : ''}</div>
           ${cfg.template === 'kustom' ? `<div class="hint">Unggah desain sertifikat Anda sendiri (A4 lanskap, misalnya dari Canva) tanpa nama; teks ditimpa otomatis.</div><div><label class="f" for="cc-textColor">Warna teks</label><input class="in" id="cc-textColor" data-cert="textColor" type="color" value="${esc(cfg.textColor)}" style="padding:4px;height:46px"></div>` : ''}
           <div><label class="f" for="cc-nameY">Geser posisi nama</label><input id="cc-nameY" data-cert="nameY" type="range" min="-120" max="160" step="10" value="${esc(cfg.nameY)}" style="width:100%;accent-color:var(--g)"></div>
-          <div class="row"><div class="grow"><label class="f" for="cc-s0n">Penanda tangan 1</label><input class="in" id="cc-s0n" data-sig="0.name" value="${esc(cfg.signers[0] && cfg.signers[0].name)}" placeholder="Nama"><input class="in" style="margin-top:6px" id="cc-s0r" data-sig="0.role" value="${esc(cfg.signers[0] && cfg.signers[0].role)}" placeholder="Jabatan"></div>
-            <div class="grow"><label class="f" for="cc-s1n">Penanda tangan 2</label><input class="in" id="cc-s1n" data-sig="1.name" value="${esc(cfg.signers[1] && cfg.signers[1].name)}" placeholder="Nama"><input class="in" style="margin-top:6px" id="cc-s1r" data-sig="1.role" value="${esc(cfg.signers[1] && cfg.signers[1].role)}" placeholder="Jabatan"></div></div>
+          <div class="row" style="align-items:center;gap:10px"><label class="f" style="margin:0">Jumlah penanda tangan</label><div class="seg2">${[1, 2].map(n => `<button class="${(cfg.signerCount || 2) === n ? 'on' : ''}" data-act="certsig" data-v="${n}">${n}</button>`).join('')}</div></div>
+          <div class="row"><div class="grow"><label class="f" for="cc-s0n">Penanda tangan${(cfg.signerCount || 2) === 2 ? ' 1' : ''}</label><input class="in" id="cc-s0n" data-sig="0.name" value="${esc(cfg.signers[0] && cfg.signers[0].name)}" placeholder="Nama"><input class="in" style="margin-top:6px" id="cc-s0r" data-sig="0.role" value="${esc(cfg.signers[0] && cfg.signers[0].role)}" placeholder="Jabatan"></div>
+            <div class="grow" ${(cfg.signerCount || 2) === 1 ? 'hidden' : ''}><label class="f" for="cc-s1n">Penanda tangan 2</label><input class="in" id="cc-s1n" data-sig="1.name" value="${esc(cfg.signers[1] && cfg.signers[1].name)}" placeholder="Nama"><input class="in" style="margin-top:6px" id="cc-s1r" data-sig="1.role" value="${esc(cfg.signers[1] && cfg.signers[1].role)}" placeholder="Jabatan"></div></div>
           <details class="acc"><summary>Teks sertifikat</summary><div class="fg">
             ${fld('cc-heading', 'Judul', cfg.heading)}${fld('cc-winTitle', 'Subjudul juara', cfg.winTitle)}${fld('cc-partTitle', 'Subjudul peserta', cfg.partTitle)}${fld('cc-intro', 'Kalimat pembuka', cfg.intro)}
             ${fld('cc-winBody', 'Isi untuk juara', cfg.winBody, 'ta')}${fld('cc-partBody', 'Isi untuk peserta', cfg.partBody, 'ta')}${fld('cc-org', 'Penyelenggara (kaki sertifikat)', cfg.org)}
@@ -877,7 +891,7 @@ function viewOnlyBar() {
 }
 function renderPublic() {
   const t = S.t;
-  const head = `<div class="pubtop"><a class="logo" href="${esc(BASE())}#lb-${esc(tkey(t) || S.id || '')}"><b>♚</b>Catur FIF</a>${t ? `<div style="flex:1;min-width:200px"><h1 style="font-size:20px">${esc(t.name)} ${t.status === 'done' ? '<span class="badge live" style="animation:none">HASIL AKHIR</span>' : t.status === 'running' ? '<span class="badge live">LIVE</span>' : '<span class="badge draft">PENDAFTARAN</span>'}</h1><div class="mute sm" style="font-weight:700">${[t.date ? fmtDate(t.date) : '', t.place, fmtName(t), curRoundLabel(t)].filter(Boolean).map(esc).join(' · ')}</div></div>
+  const head = `<div class="pubtop"><a class="logo" href="${esc(BASE())}#" title="Ke beranda"><b>♚</b>ChessTurnament</a>${t ? `<div style="flex:1;min-width:200px"><h1 style="font-size:20px">${esc(t.name)} ${t.status === 'done' ? '<span class="badge live" style="animation:none">HASIL AKHIR</span>' : t.status === 'running' ? '<span class="badge live">LIVE</span>' : '<span class="badge draft">PENDAFTARAN</span>'}</h1><div class="mute sm" style="font-weight:700">${[t.date ? fmtDate(t.date) : '', t.place, fmtName(t), curRoundLabel(t)].filter(Boolean).map(esc).join(' · ')}</div></div>
     <button class="btn g" data-act="sharedlg" data-id="${esc(t.id)}">${I('share')} Bagikan</button>` : ''}</div>`;
   if (!t) return head + (S.tLoaded === true ? '<div class="pub"><div class="empty">Turnamen tidak ditemukan.</div></div>' : '<div class="loading"><div class="spin"></div></div>');
   if (t.status === 'setup') return head + `<div class="pub"><div class="card pad" style="text-align:center"><h2>Turnamen belum dimulai</h2><p class="mute" style="margin:8px 0 16px">${t.players.length} pemain terdaftar. Halaman ini otomatis berubah menjadi leaderboard live saat turnamen dimulai.</p><a class="btn g" href="#join-${esc(tkey(t))}">${I('userplus')} Daftar sebagai pemain</a></div></div>`;
@@ -913,7 +927,7 @@ function renderTV() {
 /* ---------- pendaftaran mandiri ---------- */
 function renderJoin() {
   const t = S.t;
-  const wrap = c => `<div class="pubtop"><a class="logo" href="#"><b>♚</b>Catur FIF</a></div><div class="pub" style="max-width:560px">${c}</div>`;
+  const wrap = c => `<div class="pubtop"><a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a></div><div class="pub" style="max-width:560px">${c}</div>`;
   if (!t) return wrap(S.tLoaded === true ? '<div class="empty">Turnamen tidak ditemukan.</div>' : '<div class="loading"><div class="spin"></div></div>');
   if (S.joined) return wrap(`<div class="card pad" style="text-align:center"><div style="font-size:48px">🎉</div><h2>Terdaftar!</h2><p class="mute" style="margin:8px 0 16px">${esc(S.joined)} sudah masuk daftar pemain ${esc(t.name)}.</p><a class="btn g" href="#lb-${esc(tkey(t))}">${I('chart')} Buka leaderboard</a></div>`);
   if (t.status !== 'setup') return wrap(`<div class="card pad" style="text-align:center"><h2>Pendaftaran sudah ditutup</h2><p class="mute" style="margin:8px 0 16px">Turnamen sudah dimulai. Hubungi panitia bila Anda terlambat.</p><a class="btn g" href="#lb-${esc(tkey(t))}">${I('chart')} Lihat leaderboard</a></div>`);
@@ -1141,6 +1155,7 @@ document.addEventListener('click', async e => {
       case 'certfilter': S.certFilter = v; render(); break;
       case 'certprev': S.certPrev = id; render(); break;
       case 'certclr': certPatch({ [v]: null }); render(); break;
+      case 'certsig': certPatch({ signerCount: Number(v) }); render(); break;
       case 'certreset': { const d = C.defaults(); certPatch({ heading: d.heading, winTitle: d.winTitle, partTitle: d.partTitle, intro: d.intro, winBody: d.winBody, partBody: d.partBody, org: d.org }); render(); break; }
       case 'certedit': {
         const cfg = certCfg(), r = certRecipients(t, S.games, cfg).find(x => x.id === id), ov = (cfg.overrides || {})[id] || {};
@@ -1247,7 +1262,7 @@ window.addEventListener('hashchange', () => { route(); if (S.pendingTab && S.vie
   await Store.init();
   Store.onAuth(() => render());
   const timer = setTimeout(() => { if (S.tournaments === null) { S.tournaments = []; render(); } }, 12000);
-  Store.watchCol('tournaments', list => { clearTimeout(timer); S.tournaments = list; { const r = parseHash(); if (r.id && resolveId(r.id) !== S.id) route(); } if (['home', 'club', 'players'].includes(S.view)) { if (S.view === 'club' && !S.club) loadClub(); render(); } }, () => { S.tournaments = S.tournaments || []; render(); });
+  Store.watchCol('tournaments', list => { clearTimeout(timer); S.tournaments = list; { const r = parseHash(); if (r.id && resolveId(r.id) !== S.id) route(); } if (['home', 'club', 'players', 'publik'].includes(S.view)) { if (S.view === 'club' && !S.club) loadClub(); render(); } }, () => { S.tournaments = S.tournaments || []; render(); });
   Store.watchCol('roster', list => { S.roster = list; if (['players', 't', 'home'].includes(S.view)) render(); });
   route();
 })();
