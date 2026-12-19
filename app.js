@@ -13,7 +13,8 @@ const THEMES = { casual: ['Santai', '#3ea85f', '#e7892b'], esports: ['Esports', 
 const LIBS = {
   qr: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
   zip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
-  pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+  pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  xlsx: 'vendor/xlsx.bundle.js'
 };
 
 /* ---------- ikon (garis, gaya lucide) ---------- */
@@ -166,11 +167,12 @@ function route() {
   S.view = r.view;
   if (idChanged) {
     S.unsub.forEach(f => { try { f(); } catch (e) {} }); S.unsub = [];
-    Object.assign(S, { id: r.id, t: null, tLoaded: false, games: [], cert: null, round: null, open: new Set(), builder: null, certSel: null, aplayer: '', search: '', joined: null, tab: null });
+    Object.assign(S, { id: r.id, t: null, tLoaded: false, games: [], cert: null, round: null, open: new Set(), builder: null, certSel: null, style: null, aplayer: '', search: '', joined: null, tab: null });
     if (r.id) {
       const timer = setTimeout(() => { if (!S.tLoaded) { S.tLoaded = 'timeout'; render(); } }, 12000);
       S.unsub.push(Store.watchDoc('tournaments/' + r.id, t => { clearTimeout(timer); S.t = t; S.tLoaded = true; render(); }, () => { S.tLoaded = 'error'; render(); }));
       S.unsub.push(Store.watchCol('tournaments/' + r.id + '/games', gs => { S.games = gs; render(); }));
+      S.unsub.push(Store.watchDoc('tournaments/' + r.id + '/meta/style', d => { S.style = d; render(); }));
       S.unsub.push(Store.watchDoc('tournaments/' + r.id + '/meta/cert', c => { S.cert = c; if (S.view === 't' && S.tab === 'cert') render(); }));
     }
   }
@@ -189,6 +191,9 @@ function doRender() {
   const app = $('#app');
   const act = document.activeElement, keep = act && act.id, sel = keep && act.selectionStart;
   let html;
+  const pubView = S.view === 'lb' || S.view === 'tv' || (S.view === 't' && S.t && !canEdit(S.t));
+  const bg = pubView && S.style && S.style.bg && (S.view !== 'tv' || S.style.tv !== false) ? S.style.bg : null;
+  app.classList.toggle('hasbg', !!bg); if (bg) { app.style.setProperty('--lbbg', `url("${bg}")`); app.style.setProperty('--lbdim', String((S.style.dim ?? 35) / 100)); } else app.style.removeProperty('--lbbg');
   if (S.view === 'lb' || (S.view === 't' && S.t && !canEdit(S.t))) html = (S.view === 't' ? viewOnlyBar() : '') + renderPublic();
   else if (S.view === 'tv') html = renderTV();
   else if (S.view === 'join') html = renderJoin();
@@ -548,14 +553,66 @@ function renderBracket(admin) {
 }
 
 /* klasemen & podium (dipakai panitia + publik) */
-function podiumBlock(t, top3, games) {
+function podiumBlock(t, top3, games, compact) {
   const [a, b, c] = [top3.find(x => x.rank === 1), top3.find(x => x.rank === 2), top3.filter(x => x.rank === 3)[0] || top3[2]];
   const real = games.filter(g => g.b && g.res).length, draws = games.filter(g => g.res === '1/2').length;
   const done = t.status === 'done';
   const step = (x, k, role) => x ? `<div class="step s${k}">${k === 1 ? `<div class="crown">${CROWN}</div>` : ''}<div class="med">${k === 1 ? '🏆' : k === 2 ? '🥈' : '🥉'}</div><div class="nm">${esc(x.name)}</div><div class="role">${role}</div><div class="pp">${esc(x.sub || '')}</div><div class="blk">${k}</div></div>` : `<div class="step s${k}"><div class="blk" style="opacity:.3">${k}</div></div>`;
-  return `<div class="podium"><div class="ph"><div class="grow"><div class="lbl">${I('trophy')} ${done ? 'Podium' : 'Sementara memimpin'}</div><h2>${a ? esc(a.name) + (done ? ' juara!' : ' memimpin') : 'Menunggu hasil pertama'}</h2></div>
+  return `<div class="podium ${compact ? 'compact' : ''}"><div class="ph"><div class="grow"><div class="lbl">${I('trophy')} ${done ? 'Podium' : 'Sementara memimpin'}</div><h2>${a ? esc(a.name) + (done ? ' juara!' : ' memimpin') : 'Menunggu hasil pertama'}</h2></div>
     <div class="kpis"><div class="kpi"><b>${t.players.length}</b><span>PEMAIN</span></div><div class="kpi"><b>${totalRounds(t)}</b><span>RONDE</span></div><div class="kpi"><b>${real}</b><span>PARTAI</span></div>${draws ? `<div class="kpi"><b>${draws}</b><span>REMIS</span></div>` : ''}</div></div>
     <div class="steps">${step(b, 2, 'RUNNER-UP')}${step(a, 1, 'JUARA')}${step(c, 3, 'PERINGKAT 3')}</div></div>`;
+}
+function crossHtml(st, games, extra) {
+  const X = crossData(st, games);
+  const cell = v => v === null ? '' : esc(v);
+  return `<div class="card pad" style="${extra || ''}"><div class="row" style="justify-content:space-between;align-items:center"><div><h3>Tabel silang</h3><p class="mute sm">Baris = pemain, kolom = lawan (nomor sesuai peringkat). <span class="cw">♔ P</span> = main sebagai putih, <span class="cb">♚ H</span> = main sebagai hitam.</p></div>
+      <button class="btn sm" data-act="xlsx">${I('dl')} Unduh Excel</button></div><div class="scroll" style="margin-top:10px"><table class="cross"><thead><tr><th class="nm" rowspan="2">Pemain</th>${st.map((s, i) => `<th colspan="2" class="op">${i + 1}</th>`).join('')}<th rowspan="2">Poin</th></tr>
+      <tr>${st.map(() => '<th class="cw">P</th><th class="cb">H</th>').join('')}</tr></thead><tbody>
+      ${X.map((r, i) => `<tr><td class="nm">${i + 1}. ${esc(r.name)}</td>${r.cells.map(c => c.self ? '<td class="self" colspan="2"></td>' : `<td class="cw">${cell(c.w)}</td><td class="cb">${cell(c.b)}</td>`).join('')}<td><b>${fmtPts(r.score)}</b></td></tr>`).join('')}</tbody></table></div></div>`;
+}
+/* tabel silang per warna: untuk tiap pasangan, hasil pemain baris saat putih (w) dan saat hitam (b) */
+function crossData(st, games) {
+  const val = (g, asW) => { const p = E.points(g); if (!p) return null; const v = asW ? p[0] : p[1]; return fmtPts(v) || '0'; };
+  return st.map(s => ({ id: s.id, name: s.p.name, score: s.score, cells: st.map(o => {
+    if (o.id === s.id) return { self: true };
+    const asW = games.filter(g => g.w === s.id && g.b === o.id).map(g => val(g, true)).filter(v => v !== null);
+    const asB = games.filter(g => g.b === s.id && g.w === o.id).map(g => val(g, false)).filter(v => v !== null);
+    return { w: asW.length ? asW.join(' ') : null, b: asB.length ? asB.join(' ') : null };
+  }) }));
+}
+async function exportXlsx(t, games) {
+  await loadScript(LIBS.xlsx);
+  const st = E.standings(t.players, games, order(t)), X = crossData(st, games), n = st.length;
+  const thin = { style: 'thin', color: { rgb: 'C9D3CC' } }, border = { top: thin, bottom: thin, left: thin, right: thin };
+  const W = { fill: { fgColor: { rgb: 'FFFFFF' } }, font: { color: { rgb: '1D2A22' }, bold: true }, alignment: { horizontal: 'center' }, border };
+  const B = { fill: { fgColor: { rgb: '2B2F2C' } }, font: { color: { rgb: 'FFFFFF' }, bold: true }, alignment: { horizontal: 'center' }, border };
+  const H = { fill: { fgColor: { rgb: '1F7A4D' } }, font: { color: { rgb: 'FFFFFF' }, bold: true }, alignment: { horizontal: 'center', vertical: 'center' }, border };
+  const SELF = { fill: { fgColor: { rgb: 'D9DED9' } }, border };
+  const c = (v, st) => ({ v: v === null || v === undefined ? '' : v, t: typeof v === 'number' ? 'n' : 's', s: st });
+  const toNum = v => v === null ? '' : v.split(' ').reduce((a, x) => a + (x === '½' ? 0.5 : x.endsWith('½') ? parseFloat(x) + 0.5 : parseFloat(x) || 0), 0);
+  const title = [c(t.name, { font: { bold: true, sz: 14 } })];
+  const sub = [c([t.date ? fmtDate(t.date, true) : '', t.place, FMT[t.format] + (t.double ? ' (2 putaran)' : '')].filter(Boolean).join(' · '), { font: { italic: true, color: { rgb: '5B6B60' } } })];
+  const h1 = [c('No', H), c('Pemain', H)], h2 = [c('', H), c('', H)];
+  st.forEach((s, i) => { h1.push(c(i + 1, H), c('', H)); h2.push(c('Putih', W), c('Hitam', B)); });
+  h1.push(c('Poin', H), c('M', H), c('R', H), c('K', H), c('Buchholz', H), c('SB', H)); h2.push(c('', H), c('', H), c('', H), c('', H), c('', H), c('', H));
+  const rows = X.map((r, i) => { const s = st[i]; const row = [c(i + 1, { alignment: { horizontal: 'center' }, border }), c(r.name, { font: { bold: true }, border })];
+    r.cells.forEach(x => { if (x.self) row.push(c('', SELF), c('', SELF)); else row.push(c(x.w === null ? '' : (x.w.includes(' ') ? x.w : toNum(x.w)), W), c(x.b === null ? '' : (x.b.includes(' ') ? x.b : toNum(x.b)), B)); });
+    row.push(c(s.score, Object.assign({}, W, { font: { bold: true } })), c(s.wins, W), c(s.draws, W), c(s.losses, W), c(s.bh, W), c(s.sb, W)); return row; });
+  const aoa = [title, sub, [], h1, h2].concat(rows, [[], [c('Putih = hasil pemain baris saat memegang bidak putih; Hitam = saat memegang bidak hitam. 1 = menang, ½ = remis, 0 = kalah.', { font: { italic: true, color: { rgb: '5B6B60' } } })]]);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges'] = [{ s: { r: 3, c: 0 }, e: { r: 4, c: 0 } }, { s: { r: 3, c: 1 }, e: { r: 4, c: 1 } }].concat(st.map((_, i) => ({ s: { r: 3, c: 2 + i * 2 }, e: { r: 3, c: 3 + i * 2 } })), [0, 1, 2, 3, 4, 5].map(k => ({ s: { r: 3, c: 2 + n * 2 + k }, e: { r: 4, c: 2 + n * 2 + k } })));
+  ws['!cols'] = [{ wch: 5 }, { wch: 26 }].concat(Array(n * 2).fill({ wch: 6 }), [{ wch: 7 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 9 }, { wch: 7 }]);
+  ws['!freeze'] = { xSplit: 2, ySplit: 5 };
+  const ks = [['Peringkat', 'Nama', 'Kategori', 'Rating', 'Poin', 'Main', 'Menang', 'Remis', 'Kalah', 'Buchholz', 'Sonneborn-Berger']].concat(st.map(s => [s.rank, s.p.name, s.p.group || '', s.p.rating || '', s.score, s.games, s.wins, s.draws, s.losses, s.bh, s.sb]));
+  const ws2 = XLSX.utils.aoa_to_sheet(ks); ws2['!cols'] = [{ wch: 10 }, { wch: 26 }, { wch: 12 }, { wch: 8 }, { wch: 7 }, { wch: 7 }, { wch: 8 }, { wch: 7 }, { wch: 7 }, { wch: 10 }, { wch: 16 }];
+  ks[0].forEach((_, i) => { const a = XLSX.utils.encode_cell({ r: 0, c: i }); ws2[a].s = H; });
+  const m = pmap();
+  const ps = [['Ronde', 'Papan', 'Putih', 'Hitam', 'Hasil']].concat(games.filter(g => g.b).sort((a, b) => a.r - b.r || (a.board || 0) - (b.board || 0)).map(g => [g.r, g.board || '', pname(g.w, m), pname(g.b, m), g.res ? ({ '1/2': '½-½', '+-': '1-0 (WO)', '-+': '0-1 (WO)', '--': '0-0 (WO)' }[g.res] || g.res) : 'belum']));
+  const ws3 = XLSX.utils.aoa_to_sheet(ps); ws3['!cols'] = [{ wch: 7 }, { wch: 7 }, { wch: 26 }, { wch: 26 }, { wch: 10 }];
+  ps[0].forEach((_, i) => { ws3[XLSX.utils.encode_cell({ r: 0, c: i })].s = H; });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Tabel silang'); XLSX.utils.book_append_sheet(wb, ws2, 'Klasemen'); XLSX.utils.book_append_sheet(wb, ws3, 'Partai');
+  XLSX.writeFile(wb, (t.name || 'turnamen').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '.xlsx');
 }
 function standingsBlock(t, games, admin) {
   if (!t.players.length) return '<div class="empty">Belum ada pemain.</div>';
@@ -575,11 +632,7 @@ function standingsBlock(t, games, admin) {
   }).join('');
   const top3 = st.filter(s => s.score || s.games).slice(0, 3).map(s => ({ id: s.id, name: s.p.name, rank: s.rank, sub: fmtPts(s.score) + ' poin' }));
   const tie = tieExplain(t, st);
-  let cross = '';
-  if (t.format === 'rr') {
-    cross = `<div class="card pad" style="margin-top:20px"><h3>Tabel silang</h3><p class="mute sm">Baris = pemain, kolom = lawan (nomor sesuai peringkat).</p><div class="scroll" style="margin-top:10px"><table class="cross"><thead><tr><th class="nm">Pemain</th>${st.map((s, i) => `<th>${i + 1}</th>`).join('')}<th>Poin</th></tr></thead><tbody>
-      ${st.map((s, i) => `<tr><td class="nm">${i + 1}. ${esc(s.p.name)}</td>${st.map(o => o.id === s.id ? '<td class="self"></td>' : `<td>${(s.res[o.id] || []).map(x => fmtPts(x) || '0').join(' ')}</td>`).join('')}<td><b>${fmtPts(s.score)}</b></td></tr>`).join('')}</tbody></table></div></div>`;
-  }
+  const cross = t.format === 'rr' ? crossHtml(st, games, 'margin-top:20px') : '';
   const summary = `<div class="card pad"><div class="lbl">${I('file')} Ringkasan</div><div class="sumg">
       <div><div class="lbl">${I('cal')} Tanggal</div><b>${esc(t.date ? fmtDate(t.date) : '–')}</b></div><div><div class="lbl">${I('map')} Tempat</div><b>${esc(t.place || '–')}</b></div>
       <div><div class="lbl">${I('shuffle')} Sistem</div><b>${FMT[t.format]}</b></div><div><div class="lbl">${I('clock')} Waktu</div><b>${Number(t.clock) || 10} mnt${Number(t.inc) ? ' +' + t.inc + 'd' : ''}</b></div>
@@ -603,6 +656,12 @@ function renderSettings() {
     ${t.format === 'rr' && t.rrMode === 'async' ? `<div><label class="f" for="sf-deadline">Batas waktu</label><input class="in" id="sf-deadline" type="date" value="${esc(t.deadline || '')}"></div>` : ''}
     ${DB() ? `<div><label class="f" for="sf-editors">Panitia tambahan (email Gmail, pisahkan dengan koma)</label><input class="in" id="sf-editors" placeholder="kosongkan bila hanya kamu" value="${esc((t.editors || []).join(', '))}" ${isOwner(t) ? '' : 'disabled'}><p class="mute xs" style="margin-top:4px">Pembuat: ${esc(t.ownerEmail || '-')}. Panitia boleh mencatat hasil dan mengatur turnamen, tetapi tidak bisa menghapusnya.</p></div>` : ''}
     <button class="btn g" type="submit">${I('check')} Simpan</button></form>
+  <section class="card pad fg"><h3>Background leaderboard</h3><p class="mute sm">Gambar latar untuk halaman leaderboard publik dan tampilan TV turnamen ini.</p>
+    ${S.style && S.style.bg ? `<div class="bgprev" style="background-image:url('${S.style.bg}')"></div>` : ''}
+    <div class="row"><label class="btn" style="flex:1">${I('upload')} ${S.style && S.style.bg ? 'Ganti gambar' : 'Unggah gambar'}<input type="file" accept="image/*" data-file="lbbg" hidden></label>${S.style && S.style.bg ? `<button class="btn" data-act="lbbgclr">${I('trash')} Hapus</button>` : ''}</div>
+    ${S.style && S.style.bg ? `<label class="f" for="lb-dim">Gelapkan gambar: <b>${S.style.dim ?? 35}%</b></label><input id="lb-dim" type="range" min="0" max="80" step="5" value="${S.style.dim ?? 35}" data-lbstyle="dim">
+    <label class="row" style="gap:8px;font-weight:700"><input type="checkbox" data-lbstyle="tv" ${S.style.tv !== false ? 'checked' : ''}> Pakai juga di tampilan TV</label>
+    <a class="btn sm" href="#lb-${esc(t.id)}" target="_blank">${I('eye')} Lihat hasilnya</a>` : ''}</section>
   <section class="card pad fg"><h3>Status turnamen</h3>
     ${t.status === 'running' ? `<button class="btn a" data-act="finish">${I('flag')} Selesaikan sekarang</button><button class="btn danger" data-act="reset">${I('undo')} Kembali ke ronde 1 (hapus semua hasil)</button>` : ''}
     ${t.status === 'done' ? `<button class="btn" data-act="reopen">${I('play')} Buka kembali</button>` : ''}
@@ -760,15 +819,22 @@ function renderPublic() {
     <button class="btn g" data-act="sharedlg" data-id="${esc(t.id)}">${I('share')} Bagikan</button>` : ''}</div>`;
   if (!t) return head + (S.tLoaded === true ? '<div class="pub"><div class="empty">Turnamen tidak ditemukan.</div></div>' : '<div class="loading"><div class="spin"></div></div>');
   if (t.status === 'setup') return head + `<div class="pub"><div class="card pad" style="text-align:center"><h2>Turnamen belum dimulai</h2><p class="mute" style="margin:8px 0 16px">${t.players.length} pemain terdaftar. Halaman ini otomatis berubah menjadi leaderboard live saat turnamen dimulai.</p><a class="btn g" href="#join-${esc(t.id)}">${I('userplus')} Daftar sebagai pemain</a></div></div>`;
-  let cur = '';
-  if (t.status === 'running' && t.format !== 'ko') {
+  if (t.format === 'ko') return head + `<div class="pub">${renderBracket(false)}<p class="mute sm" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. Dibuat dengan Catur FIF.</p></div>`;
+  const games = S.games, m = pmap(), st = E.standings(t.players, games, order(t));
+  const top3 = st.filter(s => s.score || s.games).slice(0, 3).map(s => ({ id: s.id, name: s.p.name, rank: s.rank, sub: fmtPts(s.score) + ' poin' }));
+  const table = `<div class="card pubst"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen'}</h3><span class="mute xs">M / R / K · BH</span></div>
+    <div class="stt">${st.map(s => `<div class="str ${(s.score || s.games) && s.rank <= 3 ? 'r' + s.rank : ''}"><span class="k">${s.rank}</span><span class="n"><b>${esc(s.p.name)}</b>${s.p.withdrawn ? ' <span class="mute xs">mundur</span>' : ''}</span><span class="wdl">${s.wins}/${s.draws}/${s.losses}</span><span class="bh">${fmtPts(s.bh) || '0'}</span><span class="p">${fmtPts(s.score) || '0'}</span></div>`).join('')}</div></div>`;
+  const row1 = `<div class="pubrow1">${podiumBlock(t, top3, games, true)}${table}</div>`;
+  const cross = t.format === 'rr' ? crossHtml(st, games, 'margin-top:18px') : '';
+  let pend = '';
+  if (t.status === 'running') {
     const { byR, max } = roundsInfo();
     const async = t.rrMode === 'async';
-    const gs = async ? S.games.filter(g => g.b && !g.res).slice(0, 12) : (byR[max] || []);
-    if (gs.length) cur = `<div class="sec">${I('swords')} ${async ? 'Partai yang belum dimainkan' : 'Ronde ' + max + ' berjalan'} <span class="n">${gs.filter(g => !g.res).length}</span></div><div class="boards">${gs.slice().sort((a, b) => (a.board || 0) - (b.board || 0)).map(g => boardCard(g, g.b ? (async ? 'PARTAI' : 'PAPAN ' + g.board) : 'BYE', true)).join('')}</div><div style="height:12px"></div>`;
+    const gs = (async ? games.filter(g => g.b && !g.res) : (byR[max] || []).filter(g => g.b && !g.res)).sort((a, b) => (a.r - b.r) || (a.board || 0) - (b.board || 0));
+    if (gs.length) pend = `<div class="card pad" style="margin-top:18px"><h3>${async ? 'Partai yang belum dimainkan' : 'Ronde ' + max + ' berjalan'} <span class="chip">${gs.length}</span></h3>
+      <div class="pendg">${gs.map(g => `<div class="pg"><span class="pr">${async ? 'P' + g.r : 'Papan ' + (g.board || '')}</span><span class="pw">♔ ${esc(pname(g.w, m))}</span><span class="vs">vs</span><span class="pb">♚ ${esc(pname(g.b, m))}</span></div>`).join('')}</div></div>`;
   }
-  const body = t.format === 'ko' ? renderBracket(false) : standingsBlock(t, S.games, false);
-  return head + `<div class="pub">${cur}${t.format === 'ko' ? '' : ''}${body}<p class="mute sm" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. Dibuat dengan Catur FIF.</p></div>`;
+  return head + `<div class="pub">${row1}${cross}${pend}<p class="mute sm" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. Dibuat dengan Catur FIF.</p></div>`;
 }
 
 /* ---------- TV ---------- */
@@ -957,6 +1023,8 @@ document.addEventListener('click', async e => {
       case 'login': try { await Store.signIn(); toast('Berhasil masuk.'); } catch (err) { if (err.code !== 'auth/popup-closed-by-user') toast('Gagal masuk: ' + (err.code || err.message)); } break;
       case 'logout': if (await ask('Keluar dari akun Google?', 'Leaderboard tetap bisa dilihat, tetapi mencatat hasil perlu masuk lagi.', 'Keluar')) { await Store.signOut(); toast('Sudah keluar.'); } break;
       case 'migrate': { b.disabled = true; toast('Mengunggah data lokal…'); const n = await save(Store.uploadLocal()); localStorage.setItem('caturfif.migrated', '1'); toast(n ? `${n} data dari browser ini diunggah ke database.` : 'Semua data lokal sudah ada di database.'); render(); break; }
+      case 'xlsx': try { toast('Menyiapkan file Excel…'); await exportXlsx(S.t, S.games); } catch (err) { console.log(err); toast('Gagal membuat file Excel.'); } break;
+      case 'lbbgclr': await save(Store.set(tPath() + '/meta/style', Object.assign({}, S.style || {}, { bg: null }))); toast('Background dihapus.'); break;
       case 'tab': S.tab = v; S.search = ''; render(); break;
       case 'round': S.round = v === 'new' ? 'new' : Number(v); render(); break;
       case 'rfilter': S.rfilter = v; render(); break;
@@ -1045,9 +1113,11 @@ document.addEventListener('change', async e => {
     else if (d.chg === 'certinc') { const ex = new Set(certCfg().excluded || []); el.checked ? ex.delete(d.id) : ex.add(d.id); certPatch({ excluded: [...ex] }); render(); }
     else if (d.rchg) { let val = el.value.trim(); if (d.rchg === 'rating') val = parseInt(val) || ''; if (d.rchg === 'name' && !val) return render(); await save(Store.update('roster/' + d.id, { [d.rchg]: val })); }
     else if (d.cert === 'winners' || d.cert === 'accent' || d.cert === 'textColor') { certPatch({ [d.cert]: d.cert === 'winners' ? Number(el.value) : el.value }); render(); }
+    else if (d.lbstyle) { await save(Store.set(tPath() + '/meta/style', Object.assign({}, S.style || {}, { [d.lbstyle]: d.lbstyle === 'tv' ? el.checked : Number(el.value) }))); }
     else if (d.file) {
       const f = el.files && el.files[0]; if (!f) return;
-      if (d.file === 'csv') { const txt = await f.text(); const list = txt.split(/\r?\n/).map(parseLine).filter(Boolean); await rosterUpsert(list); toast(`${list.length} baris diimpor.`); }
+      if (d.file === 'lbbg') { let url = ''; for (const side of [1920, 1500, 1100, 800]) { url = await C.shrink(f, side, 'image/jpeg'); if (url.length < 700000) break; } if (url.length > 900000) return toast('Gambar terlalu besar, coba gambar lain.'); await save(Store.set(tPath() + '/meta/style', Object.assign({ dim: 35, tv: true }, S.style || {}, { bg: url }))); toast('Background leaderboard dipasang.'); }
+      else if (d.file === 'csv') { const txt = await f.text(); const list = txt.split(/\r?\n/).map(parseLine).filter(Boolean); await rosterUpsert(list); toast(`${list.length} baris diimpor.`); }
       else { const url = await C.shrink(f, d.file === 'bg' ? 2000 : 400, d.file === 'bg' ? 'image/jpeg' : 'image/png'); certPatch({ [d.file]: url }); render(); }
     }
   } catch (err) { console.log(err); }
