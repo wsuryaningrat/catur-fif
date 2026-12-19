@@ -574,7 +574,7 @@ function podiumBlock(t, top3, games, compact) {
   const step = (x, k, role) => x ? `<div class="step s${k}">${k === 1 ? `<div class="crown">${CROWN}</div>` : ''}<div class="med">${k === 1 ? '🏆' : k === 2 ? '🥈' : '🥉'}</div><div class="nm">${esc(x.name)}</div><div class="role">${role}</div><div class="pp">${esc(x.sub || '')}</div><div class="blk">${k}</div></div>` : `<div class="step s${k}"><div class="blk" style="opacity:.3">${k}</div></div>`;
   const ps = podiumStyle();
   return `<div class="podium ${compact ? 'compact' : ''} ${ps.cls}" style="${ps.css}"><div class="ph"><div class="grow"><div class="lbl">${I('trophy')} ${done ? 'Podium' : 'Sementara memimpin'}</div><h2>${a ? esc(a.name) + (done ? ' juara!' : ' memimpin') : 'Menunggu hasil pertama'}</h2></div>
-    <div class="kpis"><div class="kpi"><b>${t.players.length}</b><span>PEMAIN</span></div>${roundKpi(t)}<div class="kpi" title="Partai yang sudah ada hasilnya dari seluruh partai"><b>${real}/${totalG}</b><span>PARTAI SELESAI</span></div>${totalG - real > 0 ? `<div class="kpi"><b>${totalG - real}</b><span>BELUM DIMAINKAN</span></div>` : ''}<div class="kpi"><b>${draws}</b><span>BERAKHIR REMIS</span></div></div></div>
+    <div class="kpis"><div class="kpi"><b>${t.players.length}</b><span>PEMAIN</span></div>${roundKpi(t)}<div class="kpi" title="Partai yang sudah ada hasilnya dari seluruh partai"><b>${real}/${totalG}</b><span>PARTAI SELESAI</span></div></div></div>
     <div class="steps">${step(b, 2, 'RUNNER-UP')}${step(a, 1, 'JUARA')}${step(c, 3, 'PERINGKAT 3')}</div></div>`;
 }
 function crossHtml(st, games, extra) {
@@ -848,15 +848,17 @@ function playerGames(s, games) {
     return `<div class="pgi ${k}"><span class="cl ${w ? 'cw' : 'cb'}">${w ? '♔ P' : '♚ H'}</span><span class="o">${esc(pname(opp, m))}</span><span class="rs">${lbl}</span></div>`; };
   return `<div class="pgx"><div class="pgh"><b>${done}</b> sudah dimainkan · <b>${mine.length - done}</b> belum</div><div class="pgl">${mine.map(item).join('') || '<span class="mute sm">Belum ada jadwal.</span>'}</div></div>`;
 }
-function standTable(t, st, games) {
-  return `<div class="card pubst"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen sementara'}</h3><span class="chip">${esc(fmtName(t))}${t.format === 'rr' && t.rrMode === 'async' ? ' · bebas urutan' : ''}</span></div>
+function standTable(t, st, games, admin) {
+  const sty = S.style || {}, wr = sty.showWr !== false, bh = sty.showBh !== false;
+  const toggles = admin ? `<div class="coltg"><span class="mute xs">Tampilkan kolom:</span><label><input type="checkbox" data-lbstyle="showWr" ${wr ? 'checked' : ''}> Win rate</label><label><input type="checkbox" data-lbstyle="showBh" ${bh ? 'checked' : ''}> Buchholz</label></div>` : '';
+  return `<div class="card pubst ${wr ? '' : 'nowr'} ${bh ? '' : 'nobh'}"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen sementara'}</h3><span class="chip">${esc(fmtName(t))}${t.format === 'rr' && t.rrMode === 'async' ? ' · bebas urutan' : ''}</span></div>${toggles}
     <div class="str sth"><span>#</span><span>Pemain</span><span title="Menang / Remis / Kalah">M-R-K</span><span title="Persentase menang dari partai yang sudah dimainkan">Win rate</span><span title="Buchholz: jumlah poin semua lawan, penentu bila poin sama">Buchholz</span><span>Poin</span></div>
     <div class="stt">${st.map(s => `<button class="str ${(s.score || s.games) && s.rank <= 3 ? 'r' + s.rank : ''} ${S.open.has(s.id) ? 'open' : ''}" data-act="srow" data-id="${esc(s.id)}" aria-expanded="${S.open.has(s.id)}" title="Lihat partai ${esc(s.p.name)}"><span class="k">${s.rank}</span><span class="n"><b>${esc(s.p.name)}</b>${s.p.withdrawn ? ' <span class="mute xs">mundur</span>' : ''}</span><span class="wdl">${s.wins}-${s.draws}-${s.losses}</span><span class="wr">${s.games ? `<i style="--w:${Math.round(s.wins / s.games * 100)}%"></i>${Math.round(s.wins / s.games * 100)}%` : '–'}</span><span class="bh">${fmtPts(s.bh) || '0'}</span><span class="p">${fmtPts(s.score) || '0'}</span></button>${S.open.has(s.id) ? playerGames(s, games) : ''}`).join('')}</div></div>`;
 }
 function leaderboardBody(t, games, admin) {
   const m = pmap(), st = E.standings(t.players, games, order(t));
   const top3 = st.filter(s => s.score || s.games).slice(0, 3).map(s => ({ id: s.id, name: s.p.name, rank: s.rank, sub: fmtPts(s.score) + ' poin' }));
-  const table = standTable(t, st, games);
+  const table = standTable(t, st, games, admin);
   const row1 = `<div class="pubrow1">${podiumBlock(t, top3, games, true)}${table}</div><p class="mute xs pubnote">M-R-K = jumlah menang-remis-kalah. Win rate = persentase menang dari partai yang sudah dimainkan. Poin: menang 1, remis ½, kalah 0. Bila poin sama, peringkat ditentukan Buchholz (jumlah poin semua lawan yang dihadapi), lalu Sonneborn-Berger, lalu jumlah kemenangan.</p>`;
   const cross = t.format === 'rr' ? crossHtml(st, games, 'margin-top:18px') : '';
   const prog = progressHtml(t, st, games);
@@ -1182,7 +1184,7 @@ document.addEventListener('change', async e => {
     else if (d.chg === 'certinc') { const ex = new Set(certCfg().excluded || []); el.checked ? ex.delete(d.id) : ex.add(d.id); certPatch({ excluded: [...ex] }); render(); }
     else if (d.rchg) { let val = el.value.trim(); if (d.rchg === 'rating') val = parseInt(val) || ''; if (d.rchg === 'name' && !val) return render(); await save(Store.update('roster/' + d.id, { [d.rchg]: val })); }
     else if (d.cert === 'winners' || d.cert === 'accent' || d.cert === 'textColor') { certPatch({ [d.cert]: d.cert === 'winners' ? Number(el.value) : el.value }); render(); }
-    else if (d.lbstyle) { await save(Store.set(tPath() + '/meta/style', Object.assign({}, S.style || {}, { [d.lbstyle]: d.lbstyle === 'tv' ? el.checked : Number(el.value) }))); }
+    else if (d.lbstyle) { await save(Store.set(tPath() + '/meta/style', Object.assign({}, S.style || {}, { [d.lbstyle]: (d.lbstyle === 'tv' || d.lbstyle.startsWith('show')) ? el.checked : Number(el.value) }))); }
     else if (d.file) {
       const f = el.files && el.files[0]; if (!f) return;
       if (d.file === 'podbg') { let url = ''; for (const side of [1400, 1000, 700]) { url = await C.shrink(f, side, 'image/jpeg'); if (url.length < 450000) break; } if (url.length > 600000) return toast('Gambar terlalu besar, coba gambar lain.'); await save(Store.set(tPath() + '/meta/style', Object.assign({}, S.style || {}, { podiumBg: url, podium: 'kustom' }))); toast('Gambar podium dipasang.'); }

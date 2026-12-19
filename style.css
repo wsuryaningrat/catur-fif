@@ -552,3 +552,10 @@ button.str.open{background:var(--gs)}
 .pgi .rs{font-size:11px;padding:1px 6px;border-radius:5px;background:#eef1ed;color:var(--mute)}
 .pgi.W .rs{background:#d6f0dc;color:#1f7a4d}.pgi.L .rs{background:#fbe0dc;color:#b3392b}.pgi.D .rs{background:#fff2c9;color:#8a6a00}
 .tvl .pgx{display:none}
+.coltg{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700}
+.coltg label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.pubst.nowr .str .wr,.pubst.nowr .str.sth span:nth-child(4){display:none}
+.pubst.nobh .str .bh,.pubst.nobh .str.sth span:nth-child(5){display:none}
+.pubst.nowr .str{grid-template-columns:24px minmax(0,1fr) 64px 56px 38px}
+.pubst.nobh .str{grid-template-columns:24px minmax(0,1fr) 64px 56px 38px}
+.pubst.nowr.nobh .str{grid-template-columns:24px minmax(0,1fr) 64px 38px}
