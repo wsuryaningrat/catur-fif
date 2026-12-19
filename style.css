@@ -203,7 +203,7 @@ textarea.in{min-height:100px;resize:vertical}
 .cta{margin-top:18px;padding:20px;border-radius:20px;background:linear-gradient(135deg,#fff6df,#fdecc0);border:1.5px solid #f1d79c;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .cta .ce{font-size:36px}
 .cta .grow{flex:1 1 220px}
-.live{position:sticky;top:90px}
+.card.live{position:sticky;top:90px}
 .live .hd{padding:18px 20px 12px;border-bottom:1px solid var(--line)}
 .lrow{display:flex;align-items:center;gap:12px;padding:10px 20px}
 .lrow .rk{width:28px;height:28px;border-radius:50%;background:#eef1ed;display:grid;place-items:center;font-size:13px;font-weight:900;color:var(--mute);flex:none}
@@ -564,3 +564,65 @@ button.str.open{background:var(--gs)}
 .seg2 button.on{background:var(--g);color:#fff}
 .pgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
 .pcard{padding:16px}.pcard h3{font-size:17px}
+/* ===== perbaikan tampilan HP (harus paling akhir) ===== */
+@media(max-width:900px){
+  .pubrow1,.tvrow{grid-template-columns:1fr!important}
+  .tvl{--z:1!important;height:auto;min-height:100vh;padding:16px}
+  .tvl .podium.compact .step.s1 .blk{height:90px}.tvl .podium.compact .step.s2 .blk{height:66px}.tvl .podium.compact .step.s3 .blk{height:50px}
+}
+@media(max-width:600px){
+  .top h1{font-size:22px;line-height:1.2}
+  .top .acts{width:100%}.top .acts .btn{flex:1;padding-inline:10px}
+  .tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:none}
+  .page,.pub{padding:12px}
+  .pubtop{padding:10px 12px;gap:8px}.pubtop h1{font-size:17px!important}
+  .pubtop .logo{padding:0}.pubtop .btn{padding:8px 12px}
+  .podium.compact{padding:14px 12px 0}
+  .podium.compact .kpis{grid-template-columns:repeat(3,1fr)}
+  .podium.compact .step .nm{font-size:12px}
+  .podium.compact .step .med{width:44px;height:44px;font-size:18px}.podium.compact .step.s1 .med{width:52px;height:52px;font-size:22px}
+  .pubst .hd{flex-wrap:wrap;gap:6px;padding:10px 12px}
+  .str,.pubst.nowr .str,.pubst.nobh .str,.pubst.nowr.nobh .str{gap:4px;padding:7px 10px;font-size:13px}
+  .str{grid-template-columns:22px minmax(0,1fr) 46px 46px 40px 32px}
+  .pubst.nowr .str,.pubst.nobh .str{grid-template-columns:22px minmax(0,1fr) 46px 44px 32px}
+  .pubst.nowr.nobh .str{grid-template-columns:22px minmax(0,1fr) 50px 34px}
+  .str.sth{font-size:9px;letter-spacing:0}
+  .str .wdl,.str .bh{font-size:11px}.str .wr{font-size:10px}
+  .pgx{padding:8px 10px}
+  .pgl{grid-template-columns:1fr}
+  .pgrid{grid-template-columns:1fr}.pgrid .pp{grid-template-columns:minmax(0,1fr) 90px 40px}
+  .pendg{grid-template-columns:1fr}
+  .tvhead{flex-wrap:wrap}.tvhead h1{font-size:20px}.tvurl{font-size:12px;width:100%}
+  /* kartu papan lebih ringkas */
+  .boards{gap:12px}
+  .bc .half{padding:34px 8px 12px;min-height:104px;font-size:15px;gap:4px}
+  .bc .half svg{font-size:24px}
+  .bc .vs{top:70px;width:32px;height:32px}
+  .bc .pill{top:8px;font-size:10px;padding:3px 10px}
+  .bc .seg button{min-height:42px;font-size:12px}
+  .cross td,.cross th{padding:5px;min-width:26px;font-size:12px}
+  .cross .nm{font-size:12px}
+  .lgrid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .mtop{gap:4px;padding:8px 10px;overflow:hidden}
+  .mtop .logo{gap:8px;font-size:15px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mtop .logo b{width:32px;height:32px;flex:none}
+  .mtop a.ml{width:38px;height:38px;font-size:18px}
+}
+.str.sth i{font-style:normal}.str.sth .sml{display:none}
+@media(max-width:600px){
+  .mtop a.ml{width:34px;height:34px;font-size:17px}
+  .str.sth .lgl{display:none}.str.sth .sml{display:inline}
+  .tvl .str{padding:8px 12px;font-size:14px}.tvl .str .p{font-size:15px}.tvl .str.sth{padding:6px 12px}
+  .tvhead{flex-wrap:wrap;gap:8px}.tvhead h1{font-size:20px;width:100%}.tvhead .grow{display:none}
+  .tvurl{font-size:11px;word-break:break-all}.tvl>*{flex:none}
+  .tcard .hd{padding:12px 14px;align-items:flex-start}
+  .tcard .hd .badge{font-size:11px;padding:3px 8px;letter-spacing:.04em;line-height:1.35}
+  .tcard .hd .badge.fmt{white-space:normal;flex:1 1 100%;order:-1}
+  .tcard .bd{padding:16px}.tcard h2{font-size:24px}
+  .slugin{flex-wrap:wrap}
+  .slugin span{width:100%;padding:8px 12px 0;font-size:11px;white-space:normal;word-break:break-all}
+  .slugin .in{padding-left:12px}
+}
