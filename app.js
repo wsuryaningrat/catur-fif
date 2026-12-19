@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fmtPts = x => { x = Number(x) || 0; const w = Math.floor(x), h = x - w > 0.25; return (w || !h ? String(w) : '') + (h ? '½' : ''); };
-const BASE = () => location.href.split('#')[0];
+const BASE = () => location.origin + location.pathname;
 const FMT = { swiss: 'Swiss', rr: 'Round robin', ko: 'Sistem gugur' };
 const RRMODE = { berger: 'Jadwal otomatis', manual: 'Pairing manual', async: 'Bebas urutan (async)' };
 const GROUPS = ['Dosen', 'Mahasiswa', 'Tendik', 'Alumni', 'Umum'];
@@ -342,7 +342,7 @@ function renderT() {
   let body;
   if (S.tab === 'players') body = renderPlayers();
   else if (S.tab === 'rounds') body = t.status === 'setup' ? notStarted() : t.format === 'ko' ? renderBracket(true) : (t.format === 'rr' && t.rrMode === 'async') ? renderAsync() : renderRounds();
-  else if (S.tab === 'standings') body = `<div class="page">${standingsBlock(t, S.games, true)}</div>`;
+  else if (S.tab === 'standings') body = `<div class="page">${leaderboardBody(t, S.games, true)}</div>`;
   else if (S.tab === 'cert') body = renderCert();
   else body = renderSettings();
   return `${top('grid', esc(t.name) + ' ' + statusBadge(t), sub, acts, '#')}
@@ -816,17 +816,8 @@ function renderClub() {
 }
 
 /* ---------- publik: leaderboard ---------- */
-function viewOnlyBar() {
-  return `<div class="vobar">${I('eye')} Kamu melihat sebagai penonton. Hanya pembuat turnamen${S.t && S.t.ownerName ? ' (' + esc(S.t.ownerName) + ')' : ''} dan panitia yang ditunjuk yang bisa mengubah.${me() ? '' : ' <button class="btn sm" data-act="login">Masuk</button>'} <a class="btn sm" href="#">Kembali</a></div>`;
-}
-function renderPublic() {
-  const t = S.t;
-  const head = `<div class="pubtop"><a class="logo" href="${esc(BASE())}#lb-${esc(S.id || '')}"><b>♚</b>Catur FIF</a>${t ? `<div style="flex:1;min-width:200px"><h1 style="font-size:20px">${esc(t.name)} ${t.status === 'done' ? '<span class="badge live" style="animation:none">HASIL AKHIR</span>' : t.status === 'running' ? '<span class="badge live">LIVE</span>' : '<span class="badge draft">PENDAFTARAN</span>'}</h1><div class="mute sm" style="font-weight:700">${[t.date ? fmtDate(t.date) : '', t.place, FMT[t.format], curRoundLabel(t)].filter(Boolean).map(esc).join(' · ')}</div></div>
-    <button class="btn g" data-act="sharedlg" data-id="${esc(t.id)}">${I('share')} Bagikan</button>` : ''}</div>`;
-  if (!t) return head + (S.tLoaded === true ? '<div class="pub"><div class="empty">Turnamen tidak ditemukan.</div></div>' : '<div class="loading"><div class="spin"></div></div>');
-  if (t.status === 'setup') return head + `<div class="pub"><div class="card pad" style="text-align:center"><h2>Turnamen belum dimulai</h2><p class="mute" style="margin:8px 0 16px">${t.players.length} pemain terdaftar. Halaman ini otomatis berubah menjadi leaderboard live saat turnamen dimulai.</p><a class="btn g" href="#join-${esc(t.id)}">${I('userplus')} Daftar sebagai pemain</a></div></div>`;
-  if (t.format === 'ko') return head + `<div class="pub">${renderBracket(false)}<p class="mute sm pubfoot" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. · Developed by <b>WHS</b></p></div>`;
-  const games = S.games, m = pmap(), st = E.standings(t.players, games, order(t));
+function leaderboardBody(t, games, admin) {
+  const m = pmap(), st = E.standings(t.players, games, order(t));
   const top3 = st.filter(s => s.score || s.games).slice(0, 3).map(s => ({ id: s.id, name: s.p.name, rank: s.rank, sub: fmtPts(s.score) + ' poin' }));
   const table = `<div class="card pubst"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen sementara'}</h3></div>
     <div class="str sth"><span>#</span><span>Pemain</span><span title="Menang / Remis / Kalah">Menang-Remis-Kalah</span><span title="Buchholz: jumlah poin semua lawan, penentu bila poin sama">Buchholz</span><span>Poin</span></div>
@@ -841,7 +832,19 @@ function renderPublic() {
     if (gs.length) pend = `<div class="card pad" style="margin-top:18px"><h3>${async ? 'Partai yang belum dimainkan' : 'Ronde ' + max + ' berjalan'} <span class="chip">${gs.length}</span></h3>
       <div class="pendg">${gs.map(g => `<div class="pg"><span class="pr">${async ? 'P' + g.r : 'Papan ' + (g.board || '')}</span><span class="pw">♔ ${esc(pname(g.w, m))}</span><span class="vs">vs</span><span class="pb">♚ ${esc(pname(g.b, m))}</span></div>`).join('')}</div></div>`;
   }
-  return head + `<div class="pub">${row1}${cross}${pend}<p class="mute sm pubfoot" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. · Developed by <b>WHS</b></p></div>`;
+  return `${row1}${cross}${pend}${admin ? `<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn sm" data-act="copystand">${I('copy')} Salin klasemen (teks)</button></div>` : ''}`;
+}
+function viewOnlyBar() {
+  return `<div class="vobar">${I('eye')} Kamu melihat sebagai penonton. Hanya pembuat turnamen${S.t && S.t.ownerName ? ' (' + esc(S.t.ownerName) + ')' : ''} dan panitia yang ditunjuk yang bisa mengubah.${me() ? '' : ' <button class="btn sm" data-act="login">Masuk</button>'} <a class="btn sm" href="#">Kembali</a></div>`;
+}
+function renderPublic() {
+  const t = S.t;
+  const head = `<div class="pubtop"><a class="logo" href="${esc(BASE())}#lb-${esc(S.id || '')}"><b>♚</b>Catur FIF</a>${t ? `<div style="flex:1;min-width:200px"><h1 style="font-size:20px">${esc(t.name)} ${t.status === 'done' ? '<span class="badge live" style="animation:none">HASIL AKHIR</span>' : t.status === 'running' ? '<span class="badge live">LIVE</span>' : '<span class="badge draft">PENDAFTARAN</span>'}</h1><div class="mute sm" style="font-weight:700">${[t.date ? fmtDate(t.date) : '', t.place, FMT[t.format], curRoundLabel(t)].filter(Boolean).map(esc).join(' · ')}</div></div>
+    <button class="btn g" data-act="sharedlg" data-id="${esc(t.id)}">${I('share')} Bagikan</button>` : ''}</div>`;
+  if (!t) return head + (S.tLoaded === true ? '<div class="pub"><div class="empty">Turnamen tidak ditemukan.</div></div>' : '<div class="loading"><div class="spin"></div></div>');
+  if (t.status === 'setup') return head + `<div class="pub"><div class="card pad" style="text-align:center"><h2>Turnamen belum dimulai</h2><p class="mute" style="margin:8px 0 16px">${t.players.length} pemain terdaftar. Halaman ini otomatis berubah menjadi leaderboard live saat turnamen dimulai.</p><a class="btn g" href="#join-${esc(t.id)}">${I('userplus')} Daftar sebagai pemain</a></div></div>`;
+  if (t.format === 'ko') return head + `<div class="pub">${renderBracket(false)}<p class="mute sm pubfoot" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. · Developed by <b>WHS</b></p></div>`;
+  return head + `<div class="pub">${leaderboardBody(t, S.games, false)}<p class="mute sm pubfoot" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. · Developed by <b>WHS</b></p></div>`;
 }
 
 /* ---------- TV ---------- */

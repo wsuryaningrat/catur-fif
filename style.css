@@ -486,3 +486,8 @@ span.cb{background:#2b2f2c;color:#fff}
 .podium.compact .kpis{flex-wrap:wrap;gap:6px}
 .devby{font-size:12px;color:var(--mute);text-align:center;margin-top:10px}
 #app.hasbg .pubfoot{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.podium.compact .ph{flex-direction:column;gap:10px}
+.podium.compact .ph .grow{flex:none}
+.podium.compact .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));width:100%;gap:6px}
+.podium.compact .kpi{padding:6px 6px;text-align:center;min-width:0}
+.podium.compact .kpi span{font-size:9px;letter-spacing:.06em;line-height:1.2;display:block;white-space:normal}
