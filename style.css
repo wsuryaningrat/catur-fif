@@ -491,3 +491,37 @@ span.cb{background:#2b2f2c;color:#fff}
 .podium.compact .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));width:100%;gap:6px}
 .podium.compact .kpi{padding:6px 6px;text-align:center;min-width:0}
 .podium.compact .kpi span{font-size:9px;letter-spacing:.06em;line-height:1.2;display:block;white-space:normal}
+/* template background podium */
+.podium.pt-kustom{background-size:cover;background-position:center}
+.podium.pt-kustom::before{display:none}
+.ptpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ptb{height:58px;border-radius:12px;border:3px solid transparent;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:flex-end;justify-content:center;padding:6px;cursor:pointer;background-image:repeating-conic-gradient(rgba(255,255,255,.08) 0 25%,transparent 0 50%)!important;background-size:20px 20px!important;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.ptb.on{border-color:var(--g);box-shadow:0 0 0 3px var(--gs)}
+/* tampilan TV = podium + klasemen */
+.tvl{min-height:100vh;display:flex;flex-direction:column;gap:16px;padding:24px 32px}
+.tvl.casual{background:#f6ecd9}.tvl.esports{background:#06080d}.tvl.kids{background:#eefaf0}.tvl.modern{background:#0f1430}
+#app.hasbg .tvl{background:transparent}
+.tvhead{display:flex;align-items:center;gap:14px}
+.tvhead h1{font-size:28px}
+.tvl.esports .tvhead h1,.tvl.modern .tvhead h1,#app.hasbg .tvhead h1,#app.hasbg .tvfoot,#app.hasbg .tvurl,.tvl.esports .tvfoot,.tvl.modern .tvfoot,.tvl.esports .tvurl,.tvl.modern .tvurl{color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.tvurl{font-weight:800;opacity:.75}
+.tvrow{flex:1}
+.tvl .stt{max-height:none}
+.tvfoot{text-align:center;font-weight:700;opacity:.7;font-size:13px}
+.tvl{--z:1;zoom:var(--z);min-height:calc(100vh / var(--z));height:calc(100vh / var(--z));box-sizing:border-box}
+@media(min-width:1600px){.tvl{--z:1.15}}
+@media(min-width:1900px){.tvl{--z:1.3}}
+@media(min-width:2500px){.tvl{--z:1.75}}
+@media(min-width:3400px){.tvl{--z:2.5}}
+.tvrow{min-height:0}
+.tvl .podium{display:flex;flex-direction:column}
+.tvl .podium .steps{margin-top:auto;max-width:640px}
+.tvl .podium.compact .step .med{width:72px;height:72px;font-size:30px}
+.tvl .podium.compact .step.s1 .med{width:88px;height:88px;font-size:36px}
+.tvl .podium.compact .step .nm{font-size:17px}
+.tvl .podium.compact .step.s1 .blk{height:150px}.tvl .podium.compact .step.s2 .blk{height:110px}.tvl .podium.compact .step.s3 .blk{height:80px}
+.tvl .str{padding:9px 16px;font-size:16px}.tvl .str.sth{font-size:10px;padding:6px 16px}.tvl .str .p{font-size:18px}
+.tvl .pubst{display:flex;min-height:0}.tvl .stt{flex:1;overflow:auto}
+.slugin{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.slugin span{padding:0 4px 0 12px;color:var(--mute);font-weight:700;font-size:13px;white-space:nowrap}
+.slugin .in{border:0;border-radius:0;padding-left:2px}
