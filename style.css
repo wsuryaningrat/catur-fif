@@ -420,3 +420,13 @@ details.acc>div{padding-bottom:16px}
 @media(max-width:800px){.tv{font-size:14px}.tv .tb2{grid-template-columns:1fr}.tv .th h1{font-size:24px}.tv .tpr{font-size:15px;grid-template-columns:34px 1fr 64px 1fr}.tv .tpr .bn,.tv .tpr .res{font-size:13px}.tv .tsr{font-size:15px}.tv .tsr .k{width:26px;height:26px;font-size:12px}.tv .tsr .p{font-size:17px}.tv h3,.tv .th .r{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.side,.top .acts,.tabs,.mtop{display:none!important}.shell{display:block}}
+/* akun Google */
+.acct{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.acct.in{flex-direction:row;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:14px}
+.acct.in b{display:block;font-size:14px;line-height:1.2}
+.acct.in .grow{min-width:0}.acct.in .grow span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avimg{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--gs);color:var(--gd);font-weight:900;object-fit:cover}
+.btn.gl{width:100%;background:#fff;border:1px solid var(--line);font-weight:800;gap:10px}
+.gl-g,.ml.gbtn{font-weight:900;color:#4285f4;font-family:Arial,sans-serif}
+.ml.av,.ml.gbtn{border:0;background:none;cursor:pointer;padding:0}
+.ml.av .avimg{width:30px;height:30px}

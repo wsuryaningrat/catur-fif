@@ -67,7 +67,16 @@ function ask(title, body, yes, danger) {
     });
   });
 }
-async function save(p) { try { return await p; } catch (e) { console.log(e); toast('Gagal menyimpan. Periksa koneksi atau aturan database.'); throw e; } }
+async function save(p) {
+  try { return await p; } catch (e) {
+    console.log(e);
+    const c = e && e.code || '';
+    if (c === 'need-login' || c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') toast('Masuk dengan Google dulu untuk menyimpan perubahan.');
+    else if (c === 'permission-denied') toast('Akun ini tidak punya izin mengubah data.');
+    else toast('Gagal menyimpan. Periksa koneksi atau aturan database.');
+    throw e;
+  }
+}
 async function copyText(txt, msg) {
   try { await navigator.clipboard.writeText(txt); toast(msg || 'Disalin.'); }
   catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(msg || 'Disalin.'); } catch (x) { toast('Salin manual: ' + txt); } ta.remove(); }
@@ -194,6 +203,16 @@ function afterRender() {
   if (S.view === 'new') syncNew();
 }
 
+function avatar(u) {
+  const ini = esc((u.name || u.email || '?').trim().charAt(0).toUpperCase());
+  return u.photo ? `<img class="avimg" src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="avimg">${ini}</span>`;
+}
+function acctBox() {
+  const u = Store.user, nLocal = Object.keys(Store.localDocs()).filter(k => /^tournaments\/[^/]+$|^roster\/[^/]+$/.test(k)).length;
+  const mig = u && nLocal && !localStorage.getItem('caturfif.migrated') ? `<button class="btn sm" style="width:100%;margin-top:8px" data-act="migrate">${I('repeat')} Unggah data lokal browser ini</button>` : '';
+  if (!u) return `<div class="acct"><button class="btn gl" data-act="login"><span class="gl-g">G</span> Masuk dengan Google</button><span class="mute xs">Masuk untuk membuat turnamen dan mencatat hasil. Leaderboard bisa dilihat tanpa masuk.</span></div>`;
+  return `<div class="acct in">${avatar(u)}<div class="grow"><b>${esc(u.name || '')}</b><span class="mute xs">${esc(u.email || '')}</span></div><button class="ibtn" data-act="logout" aria-label="Keluar" title="Keluar">⎋</button></div>${mig}`;
+}
 function shell(content) {
   const nav = [['home', 'grid', 'Turnamen saya'], ['players', 'users', 'Pemain saya'], ['club', 'trophy', 'Leaderboard klub']];
   const on = k => (S.view === k || (k === 'home' && S.view === 't')) ? 'on' : '';
@@ -205,13 +224,15 @@ function shell(content) {
       <div class="nav-l">WORKSPACE</div>
       <nav class="nav">${nav.map(([k, i, l]) => `<a class="${on(k)}" href="#${k === 'home' ? '' : k}">${I(i)} ${l}</a>`).join('')}</nav>
       <div class="foot">
+        ${live ? acctBox() : ''}
         <div class="mode ${live ? 'live' : ''}"><span class="dot"></span><div><b>${live ? 'Data bersama aktif' : 'Mode lokal'}</b><span class="mute">${live ? 'Tersimpan di Firebase, semua perangkat sinkron.' : 'Data hanya di browser ini. Lihat README untuk Firebase.'}</span></div></div>
       </div>
     </aside>
     <div class="main">
       <div class="mtop"><a class="logo" href="#"><b>♚</b>Catur FIF</a>
         <a class="ml" href="#new" aria-label="Turnamen baru">${I('plus')}</a>
-        ${nav.map(([k, i, l]) => `<a class="ml ${on(k)}" href="#${k === 'home' ? '' : k}" aria-label="${l}">${I(i)}</a>`).join('')}</div>
+        ${nav.map(([k, i, l]) => `<a class="ml ${on(k)}" href="#${k === 'home' ? '' : k}" aria-label="${l}">${I(i)}</a>`).join('')}
+        ${live ? (Store.user ? `<button class="ml av" data-act="logout" aria-label="Keluar (${esc(Store.user.email || '')})" title="Keluar">${avatar(Store.user)}</button>` : `<button class="ml gbtn" data-act="login" aria-label="Masuk dengan Google">G</button>`) : ''}</div>
       ${content}
     </div></div>`;
 }
@@ -910,6 +931,9 @@ document.addEventListener('click', async e => {
   const det = b.closest('details'); if (det && a !== undefined) det.open = false;
   try {
     switch (a) {
+      case 'login': try { await Store.signIn(); toast('Berhasil masuk.'); } catch (err) { if (err.code !== 'auth/popup-closed-by-user') toast('Gagal masuk: ' + (err.code || err.message)); } break;
+      case 'logout': if (await ask('Keluar dari akun Google?', 'Leaderboard tetap bisa dilihat, tetapi mencatat hasil perlu masuk lagi.', 'Keluar')) { await Store.signOut(); toast('Sudah keluar.'); } break;
+      case 'migrate': { b.disabled = true; toast('Mengunggah data lokal…'); const n = await save(Store.uploadLocal()); localStorage.setItem('caturfif.migrated', '1'); toast(n ? `${n} data dari browser ini diunggah ke database.` : 'Semua data lokal sudah ada di database.'); render(); break; }
       case 'tab': S.tab = v; S.search = ''; render(); break;
       case 'round': S.round = v === 'new' ? 'new' : Number(v); render(); break;
       case 'rfilter': S.rfilter = v; render(); break;
@@ -1052,6 +1076,7 @@ window.addEventListener('hashchange', () => { route(); if (S.pendingTab && S.vie
 /* ---------- mulai ---------- */
 (async () => {
   await Store.init();
+  Store.onAuth(() => render());
   const timer = setTimeout(() => { if (S.tournaments === null) { S.tournaments = []; render(); } }, 12000);
   Store.watchCol('tournaments', list => { clearTimeout(timer); S.tournaments = list; if (['home', 'club', 'players'].includes(S.view)) { if (S.view === 'club' && !S.club) loadClub(); render(); } }, () => { S.tournaments = S.tournaments || []; render(); });
   Store.watchCol('roster', list => { S.roster = list; if (['players', 't', 'home'].includes(S.view)) render(); });

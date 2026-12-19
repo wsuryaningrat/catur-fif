@@ -1,14 +1,13 @@
 /*
-  Konfigurasi database bersama (Firebase Firestore).
-  Biarkan null untuk mode lokal (data hanya tersimpan di browser masing-masing).
-  Cara mengisi: lihat README.md bagian "Mengaktifkan data bersama".
+  Konfigurasi database bersama (Firebase Firestore + login Google).
+  Nilai ini memang publik (aman ditaruh di web); keamanan data diatur oleh firestore.rules.
+  Set ke null untuk kembali ke mode lokal (data hanya di browser).
 */
-window.FIREBASE_CONFIG = null;
-/* Contoh:
 window.FIREBASE_CONFIG = {
-  apiKey: "AIza...",
+  apiKey: "AIzaSyCLv6OSlZfybkzsVZwURkW-giOhqYp0LLU",
   authDomain: "catur-fif.firebaseapp.com",
   projectId: "catur-fif",
-  appId: "1:1234567890:web:abcdef"
+  storageBucket: "catur-fif.firebasestorage.app",
+  messagingSenderId: "316740741559",
+  appId: "1:316740741559:web:f0132be572bea22c8a2032"
 };
-*/

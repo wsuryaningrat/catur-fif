@@ -1,20 +1,18 @@
 rules_version = '2';
-service cloud_firestore {
+service cloud.firestore {
   match /databases/{database}/documents {
-    // Versi awal: siapa pun yang membuka web bisa membaca dan mencatat hasil.
-    // Cocok untuk turnamen internal klub. Perketat nanti bila perlu (misalnya login Google untuk panitia).
+    // Semua orang boleh MELIHAT (leaderboard publik, TV).
+    // MENGUBAH data (buat turnamen, catat hasil, daftar, sertifikat) wajib masuk dengan akun Google.
+    function signedIn() { return request.auth != null; }
     match /tournaments/{tid} {
       allow read: if true;
-      allow write: if true;
-      match /games/{gid} {
-        allow read, write: if true;
-      }
-      match /meta/{doc} {
-        allow read, write: if true;
-      }
+      allow write: if signedIn();
+      match /games/{gid} { allow read: if true; allow write: if signedIn(); }
+      match /meta/{doc}  { allow read: if true; allow write: if signedIn(); }
     }
     match /roster/{rid} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if signedIn();
     }
   }
 }

@@ -33,7 +33,7 @@ Di repo GitHub: **Settings → Pages → Build and deployment → Source: Deploy
 - `store.js`: penyimpanan (Firebase atau lokal).
 - `cert.js`: pembuat sertifikat.
 - `engine.js`: mesin pairing, klasemen, dan bracket.
-- `config.js`: konfigurasi database bersama (Firebase). Default `null` = mode lokal.
+- `config.js`: konfigurasi database bersama (Firebase project `catur-fif`). Isi `null` untuk mode lokal.
 - `firestore.rules`: aturan akses Firestore.
 
 ## Mode data
@@ -49,7 +49,7 @@ Di repo GitHub: **Settings → Pages → Build and deployment → Source: Deploy
 4. **Project settings → General → Your apps → Web (`</>`)**, daftarkan app, salin objek `firebaseConfig`.
 5. Tempel ke `config.js` sebagai `window.FIREBASE_CONFIG = { ... }`, commit, dan push.
 
-Konfigurasi Firebase web memang bersifat publik; keamanan diatur oleh `firestore.rules`. Aturan bawaan membuka akses baca-tulis untuk siapa pun yang membuka web, cukup untuk turnamen internal. Bila perlu, bisa ditingkatkan dengan login Google untuk panitia.
+Konfigurasi Firebase web memang bersifat publik; keamanan diatur oleh `firestore.rules`. Aturan saat ini: siapa pun boleh melihat (leaderboard publik, TV), tetapi membuat turnamen, mencatat hasil, mendaftar, dan mengubah sertifikat wajib masuk dengan akun Google. Domain `chess.wsningrat.com` dan `wsuryaningrat.github.io` sudah terdaftar di Authentication → Settings → Authorized domains.
 
 ## Menjalankan secara lokal
 
