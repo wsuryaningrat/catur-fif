@@ -243,6 +243,7 @@ function shell(content) {
       <div class="foot">
         ${live ? acctBox() : ''}
         <div class="mode ${live ? 'live' : ''}"><span class="dot"></span><div><b>${live ? 'Data bersama aktif' : 'Mode lokal'}</b><span class="mute">${live ? 'Tersimpan di Firebase, semua perangkat sinkron.' : 'Data hanya di browser ini. Lihat README untuk Firebase.'}</span></div></div>
+        <div class="devby">Developed by <b>WHS</b></div>
       </div>
     </aside>
     <div class="main">
@@ -553,13 +554,18 @@ function renderBracket(admin) {
 }
 
 /* klasemen & podium (dipakai panitia + publik) */
+function roundKpi(t) {
+  if (t.format === 'rr' && t.rrMode === 'async') return `<div class="kpi"><b>${t.double ? 2 : 1}×</b><span>${t.double ? 'BERTEMU TIAP LAWAN' : 'BERTEMU TIAP LAWAN'}</span></div>`;
+  if (t.format === 'ko') return '';
+  const { max } = roundsInfo(); return `<div class="kpi"><b>${t.status === 'done' ? totalRounds(t) : (max || 0) + '/' + totalRounds(t)}</b><span>${t.status === 'done' ? 'RONDE' : 'RONDE BERJALAN'}</span></div>`;
+}
 function podiumBlock(t, top3, games, compact) {
   const [a, b, c] = [top3.find(x => x.rank === 1), top3.find(x => x.rank === 2), top3.filter(x => x.rank === 3)[0] || top3[2]];
-  const real = games.filter(g => g.b && g.res).length, draws = games.filter(g => g.res === '1/2').length;
+  const real = games.filter(g => g.b && g.res).length, draws = games.filter(g => g.res === '1/2').length, totalG = games.filter(g => g.b).length;
   const done = t.status === 'done';
   const step = (x, k, role) => x ? `<div class="step s${k}">${k === 1 ? `<div class="crown">${CROWN}</div>` : ''}<div class="med">${k === 1 ? '🏆' : k === 2 ? '🥈' : '🥉'}</div><div class="nm">${esc(x.name)}</div><div class="role">${role}</div><div class="pp">${esc(x.sub || '')}</div><div class="blk">${k}</div></div>` : `<div class="step s${k}"><div class="blk" style="opacity:.3">${k}</div></div>`;
   return `<div class="podium ${compact ? 'compact' : ''}"><div class="ph"><div class="grow"><div class="lbl">${I('trophy')} ${done ? 'Podium' : 'Sementara memimpin'}</div><h2>${a ? esc(a.name) + (done ? ' juara!' : ' memimpin') : 'Menunggu hasil pertama'}</h2></div>
-    <div class="kpis"><div class="kpi"><b>${t.players.length}</b><span>PEMAIN</span></div><div class="kpi"><b>${totalRounds(t)}</b><span>RONDE</span></div><div class="kpi"><b>${real}</b><span>PARTAI</span></div>${draws ? `<div class="kpi"><b>${draws}</b><span>REMIS</span></div>` : ''}</div></div>
+    <div class="kpis"><div class="kpi"><b>${t.players.length}</b><span>PEMAIN</span></div>${roundKpi(t)}<div class="kpi" title="Partai yang sudah ada hasilnya dari seluruh partai"><b>${real}/${totalG}</b><span>PARTAI SELESAI</span></div>${totalG - real > 0 ? `<div class="kpi"><b>${totalG - real}</b><span>BELUM DIMAINKAN</span></div>` : ''}<div class="kpi"><b>${draws}</b><span>BERAKHIR REMIS</span></div></div></div>
     <div class="steps">${step(b, 2, 'RUNNER-UP')}${step(a, 1, 'JUARA')}${step(c, 3, 'PERINGKAT 3')}</div></div>`;
 }
 function crossHtml(st, games, extra) {
@@ -819,12 +825,13 @@ function renderPublic() {
     <button class="btn g" data-act="sharedlg" data-id="${esc(t.id)}">${I('share')} Bagikan</button>` : ''}</div>`;
   if (!t) return head + (S.tLoaded === true ? '<div class="pub"><div class="empty">Turnamen tidak ditemukan.</div></div>' : '<div class="loading"><div class="spin"></div></div>');
   if (t.status === 'setup') return head + `<div class="pub"><div class="card pad" style="text-align:center"><h2>Turnamen belum dimulai</h2><p class="mute" style="margin:8px 0 16px">${t.players.length} pemain terdaftar. Halaman ini otomatis berubah menjadi leaderboard live saat turnamen dimulai.</p><a class="btn g" href="#join-${esc(t.id)}">${I('userplus')} Daftar sebagai pemain</a></div></div>`;
-  if (t.format === 'ko') return head + `<div class="pub">${renderBracket(false)}<p class="mute sm" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. Dibuat dengan Catur FIF.</p></div>`;
+  if (t.format === 'ko') return head + `<div class="pub">${renderBracket(false)}<p class="mute sm pubfoot" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. · Developed by <b>WHS</b></p></div>`;
   const games = S.games, m = pmap(), st = E.standings(t.players, games, order(t));
   const top3 = st.filter(s => s.score || s.games).slice(0, 3).map(s => ({ id: s.id, name: s.p.name, rank: s.rank, sub: fmtPts(s.score) + ' poin' }));
-  const table = `<div class="card pubst"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen'}</h3><span class="mute xs">M / R / K · BH</span></div>
-    <div class="stt">${st.map(s => `<div class="str ${(s.score || s.games) && s.rank <= 3 ? 'r' + s.rank : ''}"><span class="k">${s.rank}</span><span class="n"><b>${esc(s.p.name)}</b>${s.p.withdrawn ? ' <span class="mute xs">mundur</span>' : ''}</span><span class="wdl">${s.wins}/${s.draws}/${s.losses}</span><span class="bh">${fmtPts(s.bh) || '0'}</span><span class="p">${fmtPts(s.score) || '0'}</span></div>`).join('')}</div></div>`;
-  const row1 = `<div class="pubrow1">${podiumBlock(t, top3, games, true)}${table}</div>`;
+  const table = `<div class="card pubst"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen sementara'}</h3></div>
+    <div class="str sth"><span>#</span><span>Pemain</span><span title="Menang / Remis / Kalah">Menang-Remis-Kalah</span><span title="Buchholz: jumlah poin semua lawan, penentu bila poin sama">Buchholz</span><span>Poin</span></div>
+    <div class="stt">${st.map(s => `<div class="str ${(s.score || s.games) && s.rank <= 3 ? 'r' + s.rank : ''}"><span class="k">${s.rank}</span><span class="n"><b>${esc(s.p.name)}</b>${s.p.withdrawn ? ' <span class="mute xs">mundur</span>' : ''}</span><span class="wdl">${s.wins}-${s.draws}-${s.losses}</span><span class="bh">${fmtPts(s.bh) || '0'}</span><span class="p">${fmtPts(s.score) || '0'}</span></div>`).join('')}</div></div>`;
+  const row1 = `<div class="pubrow1">${podiumBlock(t, top3, games, true)}${table}</div><p class="mute xs pubnote">Poin: menang 1, remis ½, kalah 0. Bila poin sama, peringkat ditentukan Buchholz (jumlah poin semua lawan yang dihadapi), lalu Sonneborn-Berger, lalu jumlah kemenangan.</p>`;
   const cross = t.format === 'rr' ? crossHtml(st, games, 'margin-top:18px') : '';
   let pend = '';
   if (t.status === 'running') {
@@ -834,7 +841,7 @@ function renderPublic() {
     if (gs.length) pend = `<div class="card pad" style="margin-top:18px"><h3>${async ? 'Partai yang belum dimainkan' : 'Ronde ' + max + ' berjalan'} <span class="chip">${gs.length}</span></h3>
       <div class="pendg">${gs.map(g => `<div class="pg"><span class="pr">${async ? 'P' + g.r : 'Papan ' + (g.board || '')}</span><span class="pw">♔ ${esc(pname(g.w, m))}</span><span class="vs">vs</span><span class="pb">♚ ${esc(pname(g.b, m))}</span></div>`).join('')}</div></div>`;
   }
-  return head + `<div class="pub">${row1}${cross}${pend}<p class="mute sm" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. Dibuat dengan Catur FIF.</p></div>`;
+  return head + `<div class="pub">${row1}${cross}${pend}<p class="mute sm pubfoot" style="text-align:center;margin-top:28px">Halaman ini diperbarui otomatis. · Developed by <b>WHS</b></p></div>`;
 }
 
 /* ---------- TV ---------- */
@@ -851,7 +858,7 @@ function renderTV() {
   return `<div class="tv ${theme}"><div class="th"><h1>♚ ${esc(t.name)}</h1><span class="r">${esc(label)}</span></div>
     <div class="tb2"><div><h3>${t.status === 'done' ? 'Partai terakhir' : 'Pairing'}</h3><div class="tp">${pairs || '<p>Menunggu pairing…</p>'}</div></div>
     <div class="ts"><h3>Klasemen</h3>${t.format === 'ko' ? koRanking(t, S.games).slice(0, 8).map(x => `<div class="tsr"><span class="k">${x.rank}</span><span class="n">${esc(pname(x.id, m))}</span><span class="p xs">${esc(x.role)}</span></div>`).join('') || '<p>Bracket berjalan…</p>' : st.map(s => `<div class="tsr"><span class="k">${s.rank}</span><span class="n">${esc(s.p.name)}</span><span class="p">${fmtPts(s.score)}</span></div>`).join('')}</div></div>
-    <div style="opacity:.6;font-weight:700;font-size:.9em">Pindai QR di layar panitia atau buka ${esc(BASE().replace(/^https?:\/\//, ''))}#lb-${esc(t.id)}</div></div>`;
+    <div style="opacity:.6;font-weight:700;font-size:.9em">Pindai QR di layar panitia atau buka ${esc(BASE().replace(/^https?:\/\//, ''))}#lb-${esc(t.id)} · Developed by WHS</div></div>`;
 }
 
 /* ---------- pendaftaran mandiri ---------- */
