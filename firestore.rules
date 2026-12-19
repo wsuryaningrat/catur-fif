@@ -9,6 +9,12 @@ service cloud_firestore {
       match /games/{gid} {
         allow read, write: if true;
       }
+      match /meta/{doc} {
+        allow read, write: if true;
+      }
+    }
+    match /roster/{rid} {
+      allow read, write: if true;
     }
   }
 }
