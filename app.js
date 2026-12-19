@@ -41,7 +41,8 @@ const CROWN = `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentCol
 const S = {
   view: 'home', id: null, tournaments: null, roster: null, t: null, tLoaded: false, games: [], cert: null,
   tab: null, round: null, open: new Set(), rfilter: 'all', search: '', aplayer: '', builder: null,
-  certSel: null, certPrev: null, certFilter: 'all', club: null, unsub: [], lastUndo: null, joined: null, lbTab: 'standings'
+  certSel: null, certPrev: null, certFilter: 'all', club: null, unsub: [], lastUndo: null, joined: null, lbTab: 'standings', pendPage: 0,
+  fold: new Set(JSON.parse(localStorage.getItem('caturfif.fold') || '[]'))
 };
 
 function toast(msg, undo) {
@@ -237,18 +238,18 @@ function shell(content) {
   const live = Store.mode === 'db';
   return `<div class="shell">
     <aside class="side">
-      <a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a>
+      <a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a>${I18N.toggleHtml()}
       <a class="btn g new" href="#new">${I('plus')} Turnamen baru</a>
       <div class="nav-l">WORKSPACE</div>
       <nav class="nav">${nav.map(([k, i, l]) => `<a class="${on(k)}" href="#${k === 'home' ? '' : k}">${I(i)} ${l}</a>`).join('')}</nav>
       <div class="foot">
         ${live ? acctBox() : ''}
         <div class="mode ${live ? 'live' : ''}"><span class="dot"></span><div><b>${live ? 'Data bersama aktif' : 'Mode lokal'}</b><span class="mute">${live ? 'Tersimpan di Firebase, semua perangkat sinkron.' : 'Data hanya di browser ini. Lihat README untuk Firebase.'}</span></div></div>
-        <div class="devby">Developed by <b>WHS</b></div>
+        <div class="devby">Developed by <b>WHS</b> ${I18N.toggleHtml()}</div>
       </div>
     </aside>
     <div class="main">
-      <div class="mtop"><a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a>
+      <div class="mtop"><a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a>${I18N.toggleHtml()}
         <a class="ml" href="#new" aria-label="Turnamen baru">${I('plus')}</a>
         ${nav.map(([k, i, l]) => `<a class="ml ${on(k)}" href="#${k === 'home' ? '' : k}" aria-label="${l}">${I(i)}</a>`).join('')}
         ${live ? (Store.user ? `<button class="ml av" data-act="logout" aria-label="Keluar (${esc(Store.user.email || '')})" title="Keluar">${avatar(Store.user)}</button>` : `<button class="ml gbtn" data-act="login" aria-label="Masuk dengan Google">G</button>`) : ''}</div>
@@ -586,15 +587,15 @@ function podiumBlock(t, top3, games, compact) {
   const done = t.status === 'done';
   const step = (x, k, role) => x ? `<div class="step s${k}">${k === 1 ? `<div class="crown">${CROWN}</div>` : ''}<div class="med">${k === 1 ? '🏆' : k === 2 ? '🥈' : '🥉'}</div><div class="nm">${esc(x.name)}</div><div class="role">${role}</div><div class="pp">${esc(x.sub || '')}</div><div class="blk">${k}</div></div>` : `<div class="step s${k}"><div class="blk" style="opacity:.3">${k}</div></div>`;
   const ps = podiumStyle();
-  return `<div class="podium ${compact ? 'compact' : ''} ${ps.cls}" style="${ps.css}"><div class="ph"><div class="grow"><div class="lbl">${I('trophy')} ${done ? 'Podium' : 'Sementara memimpin'}</div><h2>${a ? esc(a.name) + (done ? ' juara!' : ' memimpin') : 'Menunggu hasil pertama'}</h2></div>
-    <div class="kpis"><div class="kpi"><b>${t.players.length}</b><span>PEMAIN</span></div>${roundKpi(t)}<div class="kpi" title="Partai yang sudah ada hasilnya dari seluruh partai"><b>${real}/${totalG}</b><span>PARTAI SELESAI</span></div></div></div>
-    <div class="steps">${step(b, 2, 'RUNNER-UP')}${step(a, 1, 'JUARA')}${step(c, 3, 'PERINGKAT 3')}</div></div>`;
+  return `<div class="podium fold ${compact ? 'compact' : ''} ${compact && isF('pod') ? 'folded' : ''} ${ps.cls}" style="${ps.css}"><div class="ph">${compact ? fbtn('pod') : ''}<div class="grow"><div class="lbl">${I('trophy')} ${done ? 'Podium' : 'Sementara memimpin'}</div><h2>${a ? esc(a.name) + (done ? ' juara!' : ' memimpin') : 'Menunggu hasil pertama'}</h2></div>
+    <div class="kpis fb"><div class="kpi"><b>${t.players.length}</b><span>PEMAIN</span></div>${roundKpi(t)}<div class="kpi" title="Partai yang sudah ada hasilnya dari seluruh partai"><b>${real}/${totalG}</b><span>PARTAI SELESAI</span></div></div></div>
+    <div class="steps fb">${step(b, 2, 'RUNNER-UP')}${step(a, 1, 'JUARA')}${step(c, 3, 'PERINGKAT 3')}</div></div>`;
 }
 function crossHtml(st, games, extra) {
   const X = crossData(st, games);
   const cell = v => v === null ? '' : esc(v);
-  return `<div class="card pad" style="${extra || ''}"><div class="row" style="justify-content:space-between;align-items:center"><div><h3>Tabel silang</h3><p class="mute sm">Baris = pemain, kolom = lawan (nomor sesuai peringkat). <span class="cw">♔ P</span> = main sebagai putih, <span class="cb">♚ H</span> = main sebagai hitam.</p></div>
-      <button class="btn sm" data-act="xlsx">${I('dl')} Unduh Excel</button></div><div class="scroll" style="margin-top:10px"><table class="cross"><thead><tr><th class="nm" rowspan="2">Pemain</th>${st.map((s, i) => `<th colspan="2" class="op">${i + 1}</th>`).join('')}<th rowspan="2">Poin</th></tr>
+  return `<div class="card pad fold ${isF('cross') ? 'folded' : ''}" style="${extra || ''}"><div class="row fh" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><h3>Tabel silang <span class="mute xs legend"><span class="cw">♔ P</span> putih · <span class="cb">♚ H</span> hitam</span></h3>
+      <span class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><button class="btn sm" data-act="xlsx">${I('dl')} Excel</button>${fbtn('cross')}</span></div><div class="scroll fb" style="margin-top:10px"><table class="cross"><thead><tr><th class="nm" rowspan="2">Pemain</th>${st.map((s, i) => `<th colspan="2" class="op">${i + 1}</th>`).join('')}<th rowspan="2">Poin</th></tr>
       <tr>${st.map(() => '<th class="cw">P</th><th class="cb">H</th>').join('')}</tr></thead><tbody>
       ${X.map((r, i) => `<tr><td class="nm">${i + 1}. ${esc(r.name)}</td>${r.cells.map(c => c.self ? '<td class="self" colspan="2"></td>' : `<td class="cw">${cell(c.w)}</td><td class="cb">${cell(c.b)}</td>`).join('')}<td><b>${fmtPts(r.score)}</b></td></tr>`).join('')}</tbody></table></div></div>`;
 }
@@ -844,15 +845,16 @@ function renderClub() {
 }
 
 /* ---------- publik: leaderboard ---------- */
+const isF = k => S.view !== 'tv' && S.fold.has(k);
+const fbtn = k => `<button class="fbtn" data-act="fold" data-v="${k}" aria-expanded="${!isF(k)}" title="Lipat / buka">${I('chev')}</button>`;
 function progressHtml(t, st, games) {
   const real = games.filter(g => g.b), done = real.filter(g => g.res).length, tot = real.length;
   if (!tot) return '';
   const pct = Math.round(done / tot * 100);
   const per = st.map(s => { const mine = real.filter(g => g.w === s.id || g.b === s.id); const d = mine.filter(g => g.res).length; return { name: s.p.name, d, n: mine.length }; }).sort((a, b) => b.d / (b.n || 1) - a.d / (a.n || 1) || a.name.localeCompare(b.name));
-  return `<div class="card pad" style="margin-top:18px"><div class="row" style="justify-content:space-between;align-items:baseline"><h3>Progres permainan</h3><span class="mute sm"><b style="color:var(--ink)">${done}</b> dari ${tot} partai selesai (${pct}%)</span></div>
+  return `<div class="card pad fold ${isF('prog') ? 'folded' : ''}" style="margin-top:14px"><div class="row fh" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><h3>Progres permainan</h3><span class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><span class="mute sm"><b style="color:var(--ink)">${done}</b> dari ${tot} partai selesai (${pct}%)</span>${fbtn('prog')}</span></div>
     <div class="pbar big"><i style="width:${pct}%"></i></div>
-    <div class="pgrid">${per.map(p => `<div class="pp"><span class="n">${esc(p.name)}</span><div class="pbar"><i style="width:${p.n ? Math.round(p.d / p.n * 100) : 0}%"></i></div><span class="c">${p.d}/${p.n}</span></div>`).join('')}</div>
-    <p class="mute xs" style="margin-top:8px">Angka per pemain = partai yang sudah dimainkan dari seluruh jadwal pemain itu.</p></div>`;
+    <div class="pgrid fb">${per.map(p => `<div class="pp"><span class="n">${esc(p.name)}</span><div class="pbar"><i style="width:${p.n ? Math.round(p.d / p.n * 100) : 0}%"></i></div><span class="c">${p.d}/${p.n}</span></div>`).join('')}</div></div>`;
 }
 function playerGames(s, games) {
   const m = pmap(), mine = games.filter(g => g.b && (g.w === s.id || g.b === s.id)).sort((a, b) => (a.res ? 0 : 1) - (b.res ? 0 : 1) || a.r - b.r);
@@ -865,24 +867,26 @@ function playerGames(s, games) {
 function standTable(t, st, games, admin) {
   const sty = S.style || {}, wr = sty.showWr !== false, bh = sty.showBh !== false;
   const toggles = admin ? `<div class="coltg"><span class="mute xs">Tampilkan kolom:</span><label><input type="checkbox" data-lbstyle="showWr" ${wr ? 'checked' : ''}> Win rate</label><label><input type="checkbox" data-lbstyle="showBh" ${bh ? 'checked' : ''}> Buchholz</label></div>` : '';
-  return `<div class="card pubst ${wr ? '' : 'nowr'} ${bh ? '' : 'nobh'}"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen sementara'}</h3><span class="chip">${esc(fmtName(t))}${t.format === 'rr' && t.rrMode === 'async' ? ' · bebas urutan' : ''}</span></div>${toggles}
+  return `<div class="card pubst fold ${isF('st') ? 'folded' : ''} ${wr ? '' : 'nowr'} ${bh ? '' : 'nobh'}"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen sementara'}</h3><span class="chip">${esc(fmtName(t))}${t.format === 'rr' && t.rrMode === 'async' ? ' · bebas urutan' : ''}</span><span class="grow"></span>${fbtn('st')}</div><div class="fb">${toggles}
     <div class="str sth"><span>#</span><span>Pemain</span><span title="Menang / Remis / Kalah">M-R-K</span><span title="Persentase menang dari partai yang sudah dimainkan"><i class="lgl">Win rate</i><i class="sml">WR</i></span><span title="Buchholz: jumlah poin semua lawan, penentu bila poin sama"><i class="lgl">Buchholz</i><i class="sml">BH</i></span><span>Poin</span></div>
-    <div class="stt">${st.map(s => `<button class="str ${(s.score || s.games) && s.rank <= 3 ? 'r' + s.rank : ''} ${S.open.has(s.id) ? 'open' : ''}" data-act="srow" data-id="${esc(s.id)}" aria-expanded="${S.open.has(s.id)}" title="Lihat partai ${esc(s.p.name)}"><span class="k">${s.rank}</span><span class="n"><b>${esc(s.p.name)}</b>${s.p.withdrawn ? ' <span class="mute xs">mundur</span>' : ''}</span><span class="wdl">${s.wins}-${s.draws}-${s.losses}</span><span class="wr">${s.games ? `<i style="--w:${Math.round(s.wins / s.games * 100)}%"></i>${Math.round(s.wins / s.games * 100)}%` : '–'}</span><span class="bh">${fmtPts(s.bh) || '0'}</span><span class="p">${fmtPts(s.score) || '0'}</span></button>${S.open.has(s.id) ? playerGames(s, games) : ''}`).join('')}</div></div>`;
+    <div class="stt">${st.map(s => `<button class="str ${(s.score || s.games) && s.rank <= 3 ? 'r' + s.rank : ''} ${S.open.has(s.id) ? 'open' : ''}" data-act="srow" data-id="${esc(s.id)}" aria-expanded="${S.open.has(s.id)}" title="Lihat partai ${esc(s.p.name)}"><span class="k">${s.rank}</span><span class="n"><b>${esc(s.p.name)}</b>${s.p.withdrawn ? ' <span class="mute xs">mundur</span>' : ''}</span><span class="wdl">${s.wins}-${s.draws}-${s.losses}</span><span class="wr">${s.games ? `<i style="--w:${Math.round(s.wins / s.games * 100)}%"></i>${Math.round(s.wins / s.games * 100)}%` : '–'}</span><span class="bh">${fmtPts(s.bh) || '0'}</span><span class="p">${fmtPts(s.score) || '0'}</span></button>${S.open.has(s.id) ? playerGames(s, games) : ''}`).join('')}</div></div></div>`;
 }
 function leaderboardBody(t, games, admin) {
   const m = pmap(), st = E.standings(t.players, games, order(t));
   const top3 = st.filter(s => s.score || s.games).slice(0, 3).map(s => ({ id: s.id, name: s.p.name, rank: s.rank, sub: fmtPts(s.score) + ' poin' }));
   const table = standTable(t, st, games, admin);
-  const row1 = `<div class="pubrow1">${podiumBlock(t, top3, games, true)}${table}</div><p class="mute xs pubnote">M-R-K = jumlah menang-remis-kalah. Win rate = persentase menang dari partai yang sudah dimainkan. Poin: menang 1, remis ½, kalah 0. Bila poin sama, peringkat ditentukan Buchholz (jumlah poin semua lawan yang dihadapi), lalu Sonneborn-Berger, lalu jumlah kemenangan.</p>`;
-  const cross = t.format === 'rr' ? crossHtml(st, games, 'margin-top:18px') : '';
+  const row1 = `<div class="pubrow1">${podiumBlock(t, top3, games, true)}${table}</div>`;
+  const cross = t.format === 'rr' ? crossHtml(st, games, 'margin-top:14px') : '';
   const prog = progressHtml(t, st, games);
   let pend = '';
   if (t.status === 'running') {
     const { byR, max } = roundsInfo();
     const async = t.rrMode === 'async';
     const gs = (async ? games.filter(g => g.b && !g.res) : (byR[max] || []).filter(g => g.b && !g.res)).sort((a, b) => (a.r - b.r) || (a.board || 0) - (b.board || 0));
-    if (gs.length) pend = `<div class="card pad" style="margin-top:18px"><h3>${async ? 'Partai yang belum dimainkan' : 'Ronde ' + max + ' berjalan'} <span class="chip">${gs.length}</span></h3>
-      <div class="pendg">${gs.map(g => `<div class="pg"><span class="pr">${async ? 'P' + g.r : 'Papan ' + (g.board || '')}</span><span class="pw">♔ ${esc(pname(g.w, m))}</span><span class="vs">vs</span><span class="pb">♚ ${esc(pname(g.b, m))}</span></div>`).join('')}</div></div>`;
+    const PER = 10, pages = Math.ceil(gs.length / PER), pg = Math.min(S.pendPage, Math.max(pages - 1, 0)), shown = gs.slice(pg * PER, pg * PER + PER);
+    const pager = pages > 1 ? `<div class="pager"><button class="btn sm" data-act="pendpg" data-v="${pg - 1}" ${pg ? '' : 'disabled'}>‹</button><span class="mute sm">${pg * PER + 1}–${pg * PER + shown.length} dari ${gs.length}</span><button class="btn sm" data-act="pendpg" data-v="${pg + 1}" ${pg < pages - 1 ? '' : 'disabled'}>›</button></div>` : '';
+    if (gs.length) pend = `<div class="card pad fold ${isF('pend') ? 'folded' : ''}" style="margin-top:14px"><div class="row fh" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><h3>${async ? 'Partai yang belum dimainkan' : 'Ronde ' + max + ' berjalan'} <span class="chip">${gs.length}</span></h3>${fbtn('pend')}</div>
+      <div class="fb"><div class="pendg">${shown.map(g => `<div class="pg"><span class="pr">${async ? 'P' + g.r : 'Papan ' + (g.board || '')}</span><span class="pw">♔ ${esc(pname(g.w, m))}</span><span class="vs">vs</span><span class="pb">♚ ${esc(pname(g.b, m))}</span></div>`).join('')}</div>${pager}</div></div>`;
   }
   return `${row1}${prog}${cross}${pend}${admin ? `<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn sm" data-act="copystand">${I('copy')} Salin klasemen (teks)</button></div>` : ''}`;
 }
@@ -891,7 +895,7 @@ function viewOnlyBar() {
 }
 function renderPublic() {
   const t = S.t;
-  const head = `<div class="pubtop"><a class="logo" href="${esc(BASE())}#" title="Ke beranda"><b>♚</b>ChessTurnament</a>${t ? `<div style="flex:1;min-width:200px"><h1 style="font-size:20px">${esc(t.name)} ${t.status === 'done' ? '<span class="badge live" style="animation:none">HASIL AKHIR</span>' : t.status === 'running' ? '<span class="badge live">LIVE</span>' : '<span class="badge draft">PENDAFTARAN</span>'}</h1><div class="mute sm" style="font-weight:700">${[t.date ? fmtDate(t.date) : '', t.place, fmtName(t), curRoundLabel(t)].filter(Boolean).map(esc).join(' · ')}</div></div>
+  const head = `<div class="pubtop"><a class="logo" href="${esc(BASE())}#" title="Ke beranda"><b>♚</b>ChessTurnament</a>${I18N.toggleHtml()}${t ? `<div style="flex:1;min-width:200px"><h1 style="font-size:20px">${esc(t.name)} ${t.status === 'done' ? '<span class="badge live" style="animation:none">HASIL AKHIR</span>' : t.status === 'running' ? '<span class="badge live">LIVE</span>' : '<span class="badge draft">PENDAFTARAN</span>'}</h1><div class="mute sm" style="font-weight:700">${[t.date ? fmtDate(t.date) : '', t.place, fmtName(t), curRoundLabel(t)].filter(Boolean).map(esc).join(' · ')}</div></div>
     <button class="btn g" data-act="sharedlg" data-id="${esc(t.id)}">${I('share')} Bagikan</button>` : ''}</div>`;
   if (!t) return head + (S.tLoaded === true ? '<div class="pub"><div class="empty">Turnamen tidak ditemukan.</div></div>' : '<div class="loading"><div class="spin"></div></div>');
   if (t.status === 'setup') return head + `<div class="pub"><div class="card pad" style="text-align:center"><h2>Turnamen belum dimulai</h2><p class="mute" style="margin:8px 0 16px">${t.players.length} pemain terdaftar. Halaman ini otomatis berubah menjadi leaderboard live saat turnamen dimulai.</p><a class="btn g" href="#join-${esc(tkey(t))}">${I('userplus')} Daftar sebagai pemain</a></div></div>`;
@@ -927,7 +931,7 @@ function renderTV() {
 /* ---------- pendaftaran mandiri ---------- */
 function renderJoin() {
   const t = S.t;
-  const wrap = c => `<div class="pubtop"><a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a></div><div class="pub" style="max-width:560px">${c}</div>`;
+  const wrap = c => `<div class="pubtop"><a class="logo" href="#" title="Ke beranda"><b>♚</b>ChessTurnament</a>${I18N.toggleHtml()}</div><div class="pub" style="max-width:560px">${c}</div>`;
   if (!t) return wrap(S.tLoaded === true ? '<div class="empty">Turnamen tidak ditemukan.</div>' : '<div class="loading"><div class="spin"></div></div>');
   if (S.joined) return wrap(`<div class="card pad" style="text-align:center"><div style="font-size:48px">🎉</div><h2>Terdaftar!</h2><p class="mute" style="margin:8px 0 16px">${esc(S.joined)} sudah masuk daftar pemain ${esc(t.name)}.</p><a class="btn g" href="#lb-${esc(tkey(t))}">${I('chart')} Buka leaderboard</a></div>`);
   if (t.status !== 'setup') return wrap(`<div class="card pad" style="text-align:center"><h2>Pendaftaran sudah ditutup</h2><p class="mute" style="margin:8px 0 16px">Turnamen sudah dimulai. Hubungi panitia bila Anda terlambat.</p><a class="btn g" href="#lb-${esc(tkey(t))}">${I('chart')} Lihat leaderboard</a></div>`);
@@ -1113,6 +1117,8 @@ document.addEventListener('click', async e => {
       case 'tab': S.tab = v; S.search = ''; render(); break;
       case 'round': S.round = v === 'new' ? 'new' : Number(v); render(); break;
       case 'rfilter': S.rfilter = v; render(); break;
+      case 'fold': { S.fold.has(v) ? S.fold.delete(v) : S.fold.add(v); localStorage.setItem('caturfif.fold', JSON.stringify([...S.fold])); document.querySelectorAll(`[data-act=fold][data-v="${v}"]`).forEach(x => { const c = x.closest('.fold'); c && c.classList.toggle('folded', S.fold.has(v)); x.setAttribute('aria-expanded', !S.fold.has(v)); }); break; }
+      case 'pendpg': S.pendPage = Math.max(0, Number(v)); render(); break;
       case 'srow': S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); break;
       case 'win': await setWin(id, v); break;
       case 'setres': { const g = S.games.find(x => x.id === id); const res = v === 'clear' ? null : v; await applyResult(id, { res, tb: null, at: res ? Date.now() : null }, resultMsg(g, res)); break; }

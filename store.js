@@ -19,7 +19,7 @@
           firebase.initializeApp(cfg);
           this.db = firebase.firestore();
           this.auth = firebase.auth();
-          this.auth.languageCode = 'id';
+          this.auth.languageCode = (localStorage.getItem('caturfif.lang') || 'en');
           this.mode = 'db';
           await new Promise(ok => {
             this.auth.onAuthStateChanged(u => {

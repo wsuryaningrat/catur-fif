@@ -626,3 +626,29 @@ button.str.open{background:var(--gs)}
   .slugin span{width:100%;padding:8px 12px 0;font-size:11px;white-space:normal;word-break:break-all}
   .slugin .in{padding-left:12px}
 }
+/* lipat/buka kartu */
+.fbtn{flex:none;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--mute);padding:0}
+.fbtn svg{width:16px;height:16px;transition:transform .2s;transform:rotate(180deg)}
+.folded .fbtn svg{transform:none}
+.folded .fb{display:none!important}
+.podium .fbtn{position:absolute;top:12px;right:12px;background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);color:#fff;z-index:2}
+.podium.fold{position:relative}
+.podium.folded{min-height:0!important;padding-bottom:16px}
+.pubst .hd{gap:8px}.pubst .hd .grow{flex:1}
+.fold.pad.folded .fh{margin:0}
+.legend{font-weight:700;margin-left:8px;font-size:11px}.legend .cw,.legend .cb{padding:0 4px}
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px}
+.tvl .fbtn{display:none}
+/* pilihan bahasa */
+.langsw{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none;vertical-align:middle;background:#fff}
+.langsw button{border:0;background:transparent;font:inherit;font-size:11px;font-weight:900;padding:4px 8px;cursor:pointer;color:var(--mute)}
+.langsw button[aria-pressed=true]{background:var(--g);color:#fff}
+.devby .langsw{margin-left:8px}
+.side .logo .langsw{display:none}
+.pubtop .langsw{order:9}
+.mtop .langsw{margin-right:4px}
+@media(max-width:600px){
+  .legend{display:none}
+  .pubst .hd{flex-wrap:nowrap}.pubst .hd .chip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fold .fh h3{font-size:16px}.fold .fh .mute.sm{font-size:12px;text-align:right}
+}
