@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud_firestore {
+  match /databases/{database}/documents {
+    // Versi awal: siapa pun yang membuka web bisa membaca dan mencatat hasil.
+    // Cocok untuk turnamen internal klub. Perketat nanti bila perlu (misalnya login Google untuk panitia).
+    match /tournaments/{tid} {
+      allow read: if true;
+      allow write: if true;
+      match /games/{gid} {
+        allow read, write: if true;
+      }
+    }
+  }
+}
