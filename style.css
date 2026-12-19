@@ -525,3 +525,10 @@ span.cb{background:#2b2f2c;color:#fff}
 .slugin{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
 .slugin span{padding:0 4px 0 12px;color:var(--mute);font-weight:700;font-size:13px;white-space:nowrap}
 .slugin .in{border:0;border-radius:0;padding-left:2px}
+.pbar{height:8px;border-radius:8px;background:#e6ebe7;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--g);border-radius:8px}
+.pbar.big{height:14px;margin:10px 0 14px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px 18px}
+.pgrid .pp{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:10px;align-items:center;font-size:13px;font-weight:700}
+.pgrid .pp .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgrid .pp .c{text-align:right;color:var(--mute)}

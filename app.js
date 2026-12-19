@@ -829,6 +829,16 @@ function renderClub() {
 }
 
 /* ---------- publik: leaderboard ---------- */
+function progressHtml(t, st, games) {
+  const real = games.filter(g => g.b), done = real.filter(g => g.res).length, tot = real.length;
+  if (!tot) return '';
+  const pct = Math.round(done / tot * 100);
+  const per = st.map(s => { const mine = real.filter(g => g.w === s.id || g.b === s.id); const d = mine.filter(g => g.res).length; return { name: s.p.name, d, n: mine.length }; }).sort((a, b) => b.d / (b.n || 1) - a.d / (a.n || 1) || a.name.localeCompare(b.name));
+  return `<div class="card pad" style="margin-top:18px"><div class="row" style="justify-content:space-between;align-items:baseline"><h3>Progres permainan</h3><span class="mute sm"><b style="color:var(--ink)">${done}</b> dari ${tot} partai selesai (${pct}%)</span></div>
+    <div class="pbar big"><i style="width:${pct}%"></i></div>
+    <div class="pgrid">${per.map(p => `<div class="pp"><span class="n">${esc(p.name)}</span><div class="pbar"><i style="width:${p.n ? Math.round(p.d / p.n * 100) : 0}%"></i></div><span class="c">${p.d}/${p.n}</span></div>`).join('')}</div>
+    <p class="mute xs" style="margin-top:8px">Angka per pemain = partai yang sudah dimainkan dari seluruh jadwal pemain itu.</p></div>`;
+}
 function standTable(t, st) {
   return `<div class="card pubst"><div class="hd"><h3>${t.status === 'done' ? 'Klasemen akhir' : 'Klasemen sementara'}</h3></div>
     <div class="str sth"><span>#</span><span>Pemain</span><span title="Menang / Remis / Kalah">Menang-Remis-Kalah</span><span title="Buchholz: jumlah poin semua lawan, penentu bila poin sama">Buchholz</span><span>Poin</span></div>
@@ -840,6 +850,7 @@ function leaderboardBody(t, games, admin) {
   const table = standTable(t, st);
   const row1 = `<div class="pubrow1">${podiumBlock(t, top3, games, true)}${table}</div><p class="mute xs pubnote">Poin: menang 1, remis ½, kalah 0. Bila poin sama, peringkat ditentukan Buchholz (jumlah poin semua lawan yang dihadapi), lalu Sonneborn-Berger, lalu jumlah kemenangan.</p>`;
   const cross = t.format === 'rr' ? crossHtml(st, games, 'margin-top:18px') : '';
+  const prog = progressHtml(t, st, games);
   let pend = '';
   if (t.status === 'running') {
     const { byR, max } = roundsInfo();
@@ -848,7 +859,7 @@ function leaderboardBody(t, games, admin) {
     if (gs.length) pend = `<div class="card pad" style="margin-top:18px"><h3>${async ? 'Partai yang belum dimainkan' : 'Ronde ' + max + ' berjalan'} <span class="chip">${gs.length}</span></h3>
       <div class="pendg">${gs.map(g => `<div class="pg"><span class="pr">${async ? 'P' + g.r : 'Papan ' + (g.board || '')}</span><span class="pw">♔ ${esc(pname(g.w, m))}</span><span class="vs">vs</span><span class="pb">♚ ${esc(pname(g.b, m))}</span></div>`).join('')}</div></div>`;
   }
-  return `${row1}${cross}${pend}${admin ? `<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn sm" data-act="copystand">${I('copy')} Salin klasemen (teks)</button></div>` : ''}`;
+  return `${row1}${prog}${cross}${pend}${admin ? `<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn sm" data-act="copystand">${I('copy')} Salin klasemen (teks)</button></div>` : ''}`;
 }
 function viewOnlyBar() {
   return `<div class="vobar">${I('eye')} Kamu melihat sebagai penonton. Hanya pembuat turnamen${S.t && S.t.ownerName ? ' (' + esc(S.t.ownerName) + ')' : ''} dan panitia yang ditunjuk yang bisa mengubah.${me() ? '' : ' <button class="btn sm" data-act="login">Masuk</button>'} <a class="btn sm" href="#">Kembali</a></div>`;
